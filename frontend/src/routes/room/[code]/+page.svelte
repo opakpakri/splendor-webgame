@@ -611,6 +611,9 @@
 							turnIndex={room.turn_index}
 							myPlayerID={$gameStore.myPlayerID}
 							logs={room.logs}
+							phase={room.phase}
+							turnStartedAt={room.turn_started_at || 0}
+							{nowSec}
 						/>
 					</div>
 					<div class="hidden lg:block">
@@ -638,6 +641,8 @@
 				{isMyTurn}
 				phase={room.phase}
 				targetPoints={room.target_points || 15}
+				turnStartedAt={room.turn_started_at || 0}
+				{nowSec}
 				compact={true}
 				onSelectReserved={(card, slotIndex) => {
 					activeSelection = {
@@ -660,6 +665,8 @@
 				{isMyTurn}
 				phase={room.phase}
 				targetPoints={room.target_points || 15}
+				turnStartedAt={room.turn_started_at || 0}
+				{nowSec}
 				onSelectReserved={(card, slotIndex) => {
 					activeSelection = {
 						kind: 'CARD',

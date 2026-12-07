@@ -5,6 +5,7 @@
 	import { t } from '$lib/i18n';
 	import {
 		type Player,
+		type RoomPhase,
 		ALL_GEMS,
 		STANDARD_GEMS,
 		GEM_META
@@ -15,9 +16,27 @@
 		turnIndex: number;
 		myPlayerID: string;
 		logs: string[];
+		phase: RoomPhase;
+		turnStartedAt?: number;
+		nowSec: number;
 	}
 
-	let { players, turnIndex, myPlayerID, logs }: Props = $props();
+	let { players, turnIndex, myPlayerID, logs, phase, turnStartedAt = 0, nowSec }: Props = $props();
+
+	function formatTime(sec: number): string {
+		const s = Math.max(0, Math.floor(sec));
+		const m = Math.floor(s / 60);
+		const rem = s % 60;
+		return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+	}
+
+	function getLiveTime(player: Player, isTurn: boolean): number {
+		const base = player.play_time_sec || 0;
+		if (isTurn && phase !== 'FINISHED' && turnStartedAt > 0 && nowSec >= turnStartedAt) {
+			return base + (nowSec - turnStartedAt);
+		}
+		return base;
+	}
 
 	let logContainer: HTMLDivElement | undefined = $state();
 
@@ -59,9 +78,14 @@
 							</span>
 						{/if}
 					</div>
-					<span class="font-display text-xl font-bold tabular-nums text-amber-400 leading-none">
-						{player.score}
-					</span>
+					<div class="flex items-center gap-2 shrink-0">
+						<span class="text-[11px] font-mono tabular-nums {isTurn ? 'text-amber-300 font-semibold' : 'text-zinc-400'}">
+							⏱ {formatTime(getLiveTime(player, isTurn))}
+						</span>
+						<span class="font-display text-xl font-bold tabular-nums text-amber-400 leading-none">
+							{player.score}
+						</span>
+					</div>
 				</div>
 
 				<!-- Baris 5 Kartu Diskon (sejajar 6 kolom dengan token di bawah) -->

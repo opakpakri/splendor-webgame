@@ -21,6 +21,8 @@
 		isMyTurn: boolean;
 		phase: RoomPhase;
 		targetPoints?: number;
+		turnStartedAt?: number;
+		nowSec?: number;
 		compact?: boolean;
 		onSelectReserved: (card: Card, slotIndex: number) => void;
 		onDiscardTokens: (tokens: GemColor[]) => void;
@@ -32,10 +34,27 @@
 		isMyTurn,
 		phase,
 		targetPoints = 15,
+		turnStartedAt = 0,
+		nowSec = 0,
 		compact = false,
 		onSelectReserved,
 		onDiscardTokens
 	}: Props = $props();
+
+	function formatTime(sec: number): string {
+		const s = Math.max(0, Math.floor(sec));
+		const m = Math.floor(s / 60);
+		const rem = s % 60;
+		return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+	}
+
+	const myLivePlayTime = $derived.by(() => {
+		const base = player?.play_time_sec || 0;
+		if (isMyTurn && phase !== 'FINISHED' && turnStartedAt > 0 && nowSec >= turnStartedAt) {
+			return base + (nowSec - turnStartedAt);
+		}
+		return base;
+	});
 
 	let discardStaged = $state<GemColor[]>([]);
 
@@ -77,13 +96,16 @@
 	<div class="flex flex-col gap-1.5 pt-1.5 border-t border-white/10">
 		<!-- Baris Skor & Batas Chips -->
 		<div class="flex items-center justify-between text-xs">
-			<div class="flex items-baseline gap-1">
+			<div class="flex items-baseline gap-1.5">
 				<span class="font-display text-lg font-extrabold tabular-nums text-amber-400 leading-none">
 					{player?.score ?? 0}
 				</span>
 				<span class="text-[11px] text-zinc-400 tabular-nums">/ {targetPoints}</span>
-				<span class="ml-1.5 text-[11px] text-zinc-300 font-medium truncate max-w-[110px]">
+				<span class="ml-1 text-[11px] text-zinc-300 font-medium truncate max-w-[90px]">
 					{player?.username || ''}
+				</span>
+				<span class="text-[11px] font-mono tabular-nums {isMyTurn ? 'text-amber-300 font-semibold' : 'text-zinc-400'}">
+					⏱ {formatTime(myLivePlayTime)}
 				</span>
 			</div>
 			<span class="text-[11px] tabular-nums {tokenCount > 10 ? 'text-red-400 font-bold' : 'text-zinc-300'}">
@@ -210,6 +232,9 @@
 				</span>
 				<span class="text-[10px] text-zinc-400 tabular-nums">
 					{pointsToGo > 0 ? `${pointsToGo} ${$t.toGo}` : $t.reachedTarget}
+				</span>
+				<span class="mt-0.5 text-[11px] font-mono tabular-nums {isMyTurn ? 'text-amber-300 font-semibold' : 'text-zinc-400'}">
+					⏱ {formatTime(myLivePlayTime)}
 				</span>
 			</div>
 
