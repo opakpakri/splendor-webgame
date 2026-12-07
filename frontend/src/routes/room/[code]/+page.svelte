@@ -348,49 +348,49 @@
 		</div>
 	</main>
 {:else}
-	<!-- PAPAN PERMAINAN UTAMA (Mobile: Board/Players/Logs scroll, Chip Tray Stay di bawah; Desktop: Single-Screen) -->
-	<div class="h-screen w-full overflow-hidden tabletop-surface flex flex-col">
+	<!-- PAPAN PERMAINAN UTAMA (h-dvh agar di mobile header atas & tray chip bawah selalu pas tanpa scroll halaman) -->
+	<div class="h-dvh w-full overflow-hidden tabletop-surface flex flex-col">
 		<!-- Top Bar -->
-		<header class="h-12 shrink-0 bg-[#081510]/90 border-b border-white/10 px-3 sm:px-5 flex items-center justify-between gap-2">
+		<header class="h-11 sm:h-12 shrink-0 bg-[#081510]/90 border-b border-white/10 px-2.5 sm:px-5 flex items-center justify-between gap-1.5">
 			<!-- Kiri: Logo + Keluar di mobile -->
-			<div class="flex items-center gap-2">
-				<GemIcon gem="diamond" size={18} />
+			<div class="flex items-center gap-1.5 shrink-0">
+				<GemIcon gem="diamond" size={16} />
 				<span class="hidden sm:inline font-display font-bold tracking-[0.16em] text-amber-300 text-base">SPLENDOR</span>
 				<button
 					type="button"
 					onclick={() => goto('/')}
-					class="sm:hidden text-[11px] px-2.5 py-1 rounded-md bg-red-950/60 border border-red-500/35 text-red-200 cursor-pointer"
+					class="sm:hidden text-[11px] px-2 py-1 rounded-md bg-red-950/60 border border-red-500/35 text-red-200 whitespace-nowrap cursor-pointer"
 				>
 					{$t.leave}
 				</button>
 			</div>
 
 			<!-- Tengah: Pill Giliran -->
-			<div class="flex items-center gap-1.5">
+			<div class="flex items-center gap-1 min-w-0">
 				{#if room.phase === 'DISCARD_EXCESS' && isMyTurn}
-					<div class="px-3.5 py-1 rounded-full bg-red-600/90 border border-red-300/40 text-white text-xs font-bold shadow">
+					<div class="px-2.5 sm:px-3.5 py-1 rounded-full bg-red-600/90 border border-red-300/40 text-white text-[11px] sm:text-xs font-bold shadow whitespace-nowrap">
 						{$t.discardTokenBadge}
 					</div>
 				{:else if isMyTurn}
-					<div class="px-3.5 sm:px-4 py-1 rounded-full bg-gradient-to-b from-[#E5C158] to-[#C2992B] text-[#141A16] text-xs font-bold shadow-[0_0_20px_rgba(229,193,88,0.35)] flex items-center gap-1.5">
+					<div class="px-2.5 sm:px-4 py-1 rounded-full bg-gradient-to-b from-[#E5C158] to-[#C2992B] text-[#141A16] text-[11px] sm:text-xs font-bold shadow-[0_0_20px_rgba(229,193,88,0.35)] flex items-center gap-1 whitespace-nowrap">
 						<span>◆</span>
 						<span>{$t.yourTurn}</span>
 					</div>
 				{:else if currentTurnPlayer}
-					<div class="px-3.5 py-1 rounded-full bg-[#0E241C] border border-white/15 text-zinc-300 text-xs font-medium truncate max-w-[160px]">
+					<div class="px-2.5 sm:px-3.5 py-1 rounded-full bg-[#0E241C] border border-white/15 text-zinc-300 text-[11px] sm:text-xs font-medium truncate max-w-[130px] sm:max-w-[180px]">
 						{$t.turnOf} <strong class="text-amber-300">{currentTurnPlayer.username}</strong>
 					</div>
 				{/if}
 
 				{#if room.phase === 'FINAL_ROUND'}
-					<span class="hidden sm:inline text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold">
+					<span class="hidden sm:inline text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold whitespace-nowrap">
 						{$t.finalRound}
 					</span>
 				{/if}
 			</div>
 
 			<!-- Kanan: Suara, Bahasa, Room Code, Salin Link, Keluar -->
-			<div class="flex items-center gap-1.5 sm:gap-2">
+			<div class="flex items-center gap-1 sm:gap-2 shrink-0">
 				<button
 					type="button"
 					onclick={toggleSound}
@@ -418,7 +418,7 @@
 				<button
 					type="button"
 					onclick={copyRoomLink}
-					class="text-[11px] sm:text-xs px-2.5 py-1 rounded-md bg-[#0B1B15] hover:bg-white/10 border border-white/15 text-zinc-200 transition cursor-pointer"
+					class="text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 rounded-md bg-[#0B1B15] hover:bg-white/10 border border-white/15 text-zinc-200 transition whitespace-nowrap cursor-pointer"
 				>
 					{copied ? $t.copied : $t.copyLink}
 				</button>
@@ -571,7 +571,7 @@
 		</div>
 
 		<!-- Tray Chip & Player Sticky di Bawah (Mobile Only) -->
-		<div class="lg:hidden shrink-0 bg-[#07140F]/95 border-t border-amber-400/50 px-3 py-2.5 flex flex-col gap-2 shadow-[0_-10px_30px_rgba(0,0,0,0.6)]">
+		<div class="lg:hidden shrink-0 bg-[#07140F]/95 border-t border-amber-400/50 px-2.5 py-2 flex flex-col gap-1.5 shadow-[0_-10px_30px_rgba(0,0,0,0.6)]">
 			<TokenStack
 				bank={room.bank}
 				{canAct}

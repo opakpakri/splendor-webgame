@@ -74,7 +74,7 @@
 
 {#if compact}
 	<!-- Tampilan Mobile Tray Bawah (Sticky) -->
-	<div class="flex flex-col gap-2 pt-2 border-t border-white/10">
+	<div class="flex flex-col gap-1.5 pt-1.5 border-t border-white/10">
 		<!-- Baris Skor & Batas Chips -->
 		<div class="flex items-center justify-between text-xs">
 			<div class="flex items-baseline gap-1">
@@ -126,7 +126,7 @@
 		<div class="flex items-end justify-between gap-2">
 			{#if player}
 				<div class="flex flex-col gap-1.5" data-target="my-deck">
-					<div class="flex items-center gap-1.5">
+					<div class="grid grid-cols-6 gap-1.5 w-fit">
 						{#each STANDARD_GEMS as gem}
 							{@const bon = player.bonuses[gem] || 0}
 							<div
@@ -139,8 +139,9 @@
 								<span class="leading-none mt-0.5">{bon}</span>
 							</div>
 						{/each}
+						<div class="w-9 h-9" aria-hidden="true"></div>
 					</div>
-					<div class="flex items-center gap-1.5">
+					<div class="grid grid-cols-6 gap-1.5 w-fit">
 						{#each ALL_GEMS as gem}
 							{@const owned = player.tokens[gem] || 0}
 							{@const stagedCount = discardStaged.filter((g) => g === gem).length}
@@ -221,7 +222,7 @@
 						</span>
 					</div>
 
-					<div class="flex items-center gap-2">
+					<div class="grid grid-cols-6 gap-2 w-fit">
 						{#each STANDARD_GEMS as gem}
 							{@const bon = player.bonuses[gem] || 0}
 							<div
@@ -235,9 +236,10 @@
 								<span class="leading-none mt-0.5">{bon}</span>
 							</div>
 						{/each}
+						<div class="w-10 h-10" aria-hidden="true"></div>
 					</div>
 
-					<div class="flex items-center gap-2">
+					<div class="grid grid-cols-6 gap-2 w-fit">
 						{#each ALL_GEMS as gem}
 							{@const owned = player.tokens[gem] || 0}
 							{@const stagedCount = discardStaged.filter((g) => g === gem).length}

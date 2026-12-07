@@ -64,8 +64,8 @@
 					</span>
 				</div>
 
-				<!-- Baris 5 Kartu Diskon -->
-				<div class="flex items-center gap-1.5 mb-1.5">
+				<!-- Baris 5 Kartu Diskon (sejajar 6 kolom dengan token di bawah) -->
+				<div class="grid grid-cols-6 gap-1.5 w-fit mb-1.5">
 					{#each STANDARD_GEMS as gem}
 						{@const bon = player.bonuses[gem] || 0}
 						<div
@@ -79,14 +79,15 @@
 							<span class="leading-none mt-0.5">{bon}</span>
 						</div>
 					{/each}
+					<div class="w-8 h-8" aria-hidden="true"></div>
 				</div>
 
-				<!-- Baris 6 Token Lingkaran -->
-				<div class="flex items-center gap-1.5">
+				<!-- Baris 6 Token Lingkaran (sejajar tepat di bawah kotak warna di atas) -->
+				<div class="grid grid-cols-6 gap-1.5 w-fit">
 					{#each ALL_GEMS as gem}
 						{@const tok = player.tokens[gem] || 0}
 						<div
-							class="w-7 h-7 rounded-full border flex items-center justify-center text-xs font-bold tabular-nums
+							class="w-8 h-7 rounded-full border flex items-center justify-center text-xs font-bold tabular-nums
 							{tok > 0
 								? `${GEM_META[gem].bg} ${GEM_META[gem].text} ${GEM_META[gem].border}`
 								: 'bg-[#08130F] border-white/15 text-zinc-500'}"

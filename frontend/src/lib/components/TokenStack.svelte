@@ -93,7 +93,7 @@
 			BANK
 		</span>
 
-		<div class="grid grid-cols-6 {compact ? 'gap-2 max-w-[320px] flex-1' : 'gap-1.5 flex-1'}">
+		<div class="grid grid-cols-6 {compact ? 'gap-1.5 max-w-[270px] flex-1' : 'gap-1.5 flex-1'}">
 			{#each ALL_GEMS as gem}
 				{@const stock = bank[gem] || 0}
 				{@const stagedCount = staged.filter((s) => s === gem).length}
