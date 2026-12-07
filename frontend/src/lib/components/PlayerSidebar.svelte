@@ -61,34 +61,15 @@
 				class="rounded-xl border px-3 py-2.5 transition-colors bg-[#0B1B15]/85 shadow
 				{isTurn ? 'border-amber-400/70 ring-1 ring-amber-400/25' : 'border-white/10'}"
 			>
-				<div class="flex items-center justify-between gap-2 mb-2">
+				<div class="flex items-center justify-between gap-2 {isTurn || player.reserved_count > 0 || (player.nobles?.length || 0) > 0 ? 'mb-1' : 'mb-2'}">
 					<div class="flex items-center gap-1.5 min-w-0">
 						<span
 							class="w-2 h-2 rounded-full shrink-0 {player.connected ? 'bg-emerald-400' : 'bg-zinc-600'}"
 						></span>
 						<span class="font-semibold text-sm truncate text-[#F4F4F0]">{player.username}</span>
-						{#if isTurn}
-							<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold">
-								{$t.turnTag}
-							</span>
-						{/if}
-						{#if player.reserved_count > 0}
-							<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-zinc-300 tabular-nums">
-								Res {player.reserved_count}
-							</span>
-						{/if}
-						{#if (player.nobles?.length || 0) > 0}
-							<span
-								class="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold tabular-nums"
-								title={player.nobles.map((n) => n.name).join(', ')}
-							>
-								<GemIcon gem="crown" size={11} />
-								<span>{player.nobles.length}</span>
-							</span>
-						{/if}
 					</div>
 					<div class="flex items-center gap-2 shrink-0">
-						<span class="text-[11px] font-mono tabular-nums {isTurn ? 'text-amber-300 font-semibold' : 'text-zinc-400'}">
+						<span class="text-[11px] font-mono tabular-nums whitespace-nowrap {isTurn ? 'text-amber-300 font-semibold' : 'text-zinc-400'}">
 							⏱ {formatTime(getLiveTime(player, isTurn))}
 						</span>
 						<span class="font-display text-xl font-bold tabular-nums text-amber-400 leading-none">
@@ -96,6 +77,30 @@
 						</span>
 					</div>
 				</div>
+
+				{#if isTurn || player.reserved_count > 0 || (player.nobles?.length || 0) > 0}
+					<div class="flex flex-wrap items-center gap-1.5 mb-2">
+						{#if isTurn}
+							<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold whitespace-nowrap">
+								{$t.turnTag}
+							</span>
+						{/if}
+						{#if player.reserved_count > 0}
+							<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-zinc-300 tabular-nums whitespace-nowrap">
+								Res {player.reserved_count}
+							</span>
+						{/if}
+						{#if (player.nobles?.length || 0) > 0}
+							<span
+								class="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold tabular-nums whitespace-nowrap"
+								title={player.nobles.map((n) => n.name).join(', ')}
+							>
+								<GemIcon gem="crown" size={11} />
+								<span>{player.nobles.length}</span>
+							</span>
+						{/if}
+					</div>
+				{/if}
 
 				<!-- Baris 5 Kartu Diskon (sejajar 6 kolom dengan token di bawah) -->
 				<div class="grid grid-cols-6 gap-1.5 w-fit mb-1.5">

@@ -377,109 +377,125 @@
 {:else}
 	<!-- PAPAN PERMAINAN UTAMA (h-dvh agar di mobile header atas & tray chip bawah selalu pas tanpa scroll halaman) -->
 	<div class="h-dvh w-full overflow-hidden tabletop-surface flex flex-col">
-		<!-- Top Bar -->
-		<header class="h-11 sm:h-12 shrink-0 bg-[#081510]/90 border-b border-white/10 px-2 sm:px-5 flex items-center justify-between gap-1.5">
-			<!-- Kiri: Logo (desktop) / Keluar (mobile) -->
-			<div class="flex items-center gap-1.5 shrink-0">
-				<GemIcon gem="diamond" size={16} class="hidden sm:inline-block" />
-				<span class="hidden sm:inline font-display font-bold tracking-[0.16em] text-amber-300 text-base">SPLENDOR</span>
-				<button
-					type="button"
-					onclick={() => goto('/')}
-					class="sm:hidden text-[11px] px-2 py-1 rounded-md bg-red-950/60 border border-red-500/35 text-red-200 whitespace-nowrap cursor-pointer"
-				>
-					{$t.leave}
-				</button>
-			</div>
-
-			<!-- Tengah: Pill Giliran -->
-			<div class="flex items-center gap-1 min-w-0">
-				{#if room.phase === 'DISCARD_EXCESS' && isMyTurn}
-					<div class="px-2.5 sm:px-3.5 py-1 rounded-full bg-red-600/90 border border-red-300/40 text-white text-[11px] sm:text-xs font-bold shadow whitespace-nowrap">
-						{$t.discardTokenBadge}
-					</div>
-				{:else if isMyTurn}
-					<div class="px-2.5 sm:px-4 py-1 rounded-full bg-gradient-to-b from-[#E5C158] to-[#C2992B] text-[#141A16] text-[11px] sm:text-xs font-bold shadow-[0_0_20px_rgba(229,193,88,0.35)] flex items-center gap-1 whitespace-nowrap">
-						<span>◆</span>
-						<span>{$t.yourTurn}</span>
-					</div>
-				{:else if currentTurnPlayer}
-					<div class="px-2.5 sm:px-3.5 py-1 rounded-full bg-[#0E241C] border border-white/15 text-zinc-300 text-[11px] sm:text-xs font-medium truncate max-w-[120px] sm:max-w-[180px]">
-						{$t.turnOf} <strong class="text-amber-300">{currentTurnPlayer.username}</strong>
-					</div>
-				{/if}
-
-				{#if room.phase === 'FINAL_ROUND'}
-					<span class="hidden sm:inline text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold whitespace-nowrap">
-						{$t.finalRound}
-					</span>
-				{/if}
-			</div>
-
-			<!-- Kanan: Timer, Suara, Bahasa, Room Code, Salin Link, Akhiri, Keluar -->
-			<div class="flex items-center gap-1 sm:gap-2 shrink-0">
-				{#if room.started_at}
-					<span
-						class="text-[11px] sm:text-xs px-2 py-1 rounded-md bg-[#0B1B15] border border-white/15 font-mono tabular-nums text-emerald-300 whitespace-nowrap"
-						title={$t.gameDurationLabel}
+		<!-- Top Bar (2 baris rapi di mobile agar tidak bertumpuk, 1 baris di desktop) -->
+		<header class="shrink-0 bg-[#081510]/90 border-b border-white/10 px-2.5 sm:px-5 py-1.5 sm:py-0 sm:h-12 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+			<!-- Baris 1 Mobile / Kiri+Tengah Desktop -->
+			<div class="flex items-center justify-between sm:justify-start gap-2 sm:flex-1">
+				<!-- Kiri: Logo (desktop) / Keluar (mobile) -->
+				<div class="flex items-center gap-1.5 shrink-0">
+					<GemIcon gem="diamond" size={16} class="hidden sm:inline-block" />
+					<span class="hidden sm:inline font-display font-bold tracking-[0.16em] text-amber-300 text-base">SPLENDOR</span>
+					<button
+						type="button"
+						onclick={() => goto('/')}
+						class="sm:hidden text-[11px] px-2.5 py-1 rounded-md bg-red-950/60 border border-red-500/35 text-red-200 whitespace-nowrap cursor-pointer"
 					>
-						⏱ {formatDuration(gameDurationSec)}
-					</span>
-				{/if}
-				<button
-					type="button"
-					onclick={toggleSound}
-					title={$soundEnabled ? 'Mute sound' : 'Unmute sound'}
-					class="p-1.5 rounded-md bg-[#0B1B15] hover:bg-white/10 border border-white/15 text-zinc-200 transition cursor-pointer"
-				>
-					{#if $soundEnabled}
-						<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-							<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-							<path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-							<path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-						</svg>
-					{:else}
-						<svg class="w-3.5 h-3.5 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-							<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-							<line x1="23" y1="9" x2="17" y2="15" />
-							<line x1="17" y1="9" x2="23" y2="15" />
-						</svg>
+						{$t.leave}
+					</button>
+				</div>
+
+				<!-- Tengah: Pill Giliran -->
+				<div class="flex items-center gap-1.5 sm:mx-auto">
+					{#if room.phase === 'DISCARD_EXCESS' && isMyTurn}
+						<div class="px-3 py-1 rounded-full bg-red-600/90 border border-red-300/40 text-white text-[11px] sm:text-xs font-bold shadow whitespace-nowrap">
+							{$t.discardTokenBadge}
+						</div>
+					{:else if isMyTurn}
+						<div class="px-3.5 sm:px-4 py-1 rounded-full bg-gradient-to-b from-[#E5C158] to-[#C2992B] text-[#141A16] text-[11px] sm:text-xs font-bold shadow-[0_0_20px_rgba(229,193,88,0.35)] flex items-center gap-1 whitespace-nowrap">
+							<span>◆</span>
+							<span>{$t.yourTurn}</span>
+						</div>
+					{:else if currentTurnPlayer}
+						<div class="px-3 py-1 rounded-full bg-[#0E241C] border border-white/15 text-zinc-300 text-[11px] sm:text-xs font-medium truncate max-w-[140px] sm:max-w-[180px]">
+							{$t.turnOf} <strong class="text-amber-300">{currentTurnPlayer.username}</strong>
+						</div>
 					{/if}
-				</button>
-				<LangToggle />
-				<span class="hidden sm:inline-block text-xs px-2.5 py-1 rounded-md bg-[#0B1B15] border border-white/15 font-mono text-zinc-300">
-					{room.code}
-				</span>
-				<button
-					type="button"
-					onclick={copyRoomLink}
-					title={$t.copyLink}
-					class="text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 rounded-md bg-[#0B1B15] hover:bg-white/10 border border-white/15 text-zinc-200 transition whitespace-nowrap cursor-pointer flex items-center gap-1"
-				>
-					<svg class="w-3 h-3 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-						<rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-						<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-					</svg>
-					<span class="hidden sm:inline">{copied ? $t.copied : $t.copyLink}</span>
-					<span class="sm:hidden">{copied ? 'OK' : 'Link'}</span>
-				</button>
+
+					{#if room.phase === 'FINAL_ROUND'}
+						<span class="hidden md:inline text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold whitespace-nowrap">
+							{$t.finalRound}
+						</span>
+					{/if}
+				</div>
+
+				<!-- Akhiri Game (di kanan baris 1 pada mobile) -->
 				{#if room.phase !== 'FINISHED'}
 					<button
 						type="button"
 						onclick={() => voteTerminate(true)}
 						title={$t.voteTerminateTitle}
-						class="text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 rounded-md bg-amber-950/60 hover:bg-amber-900/70 border border-amber-500/35 text-amber-200 transition whitespace-nowrap cursor-pointer"
+						class="sm:hidden text-[11px] px-2.5 py-1 rounded-md bg-amber-950/60 border border-amber-500/35 text-amber-200 whitespace-nowrap cursor-pointer"
 					>
 						{$t.endGameBtn}
 					</button>
+				{:else}
+					<div class="sm:hidden w-10"></div>
 				{/if}
-				<button
-					type="button"
-					onclick={() => goto('/')}
-					class="hidden sm:inline-block text-xs px-2.5 py-1 rounded-md bg-red-950/60 hover:bg-red-900/70 border border-red-500/35 text-red-200 transition cursor-pointer"
-				>
-					{$t.leave}
-				</button>
+			</div>
+
+			<!-- Baris 2 Mobile / Kanan Desktop: Timer, Suara, Bahasa, Room Code, Salin Link, Akhiri, Keluar -->
+			<div class="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 shrink-0 border-t border-white/5 pt-1 sm:border-none sm:pt-0">
+				{#if room.started_at}
+					<span
+						class="text-[11px] sm:text-xs px-2 py-0.5 sm:py-1 rounded-md bg-[#0B1B15] border border-white/15 font-mono tabular-nums text-emerald-300 whitespace-nowrap"
+						title={$t.gameDurationLabel}
+					>
+						⏱ {formatDuration(gameDurationSec)}
+					</span>
+				{:else}
+					<span class="sm:hidden"></span>
+				{/if}
+				<div class="flex items-center gap-1.5 sm:gap-2">
+					<button
+						type="button"
+						onclick={toggleSound}
+						title={$soundEnabled ? 'Mute sound' : 'Unmute sound'}
+						class="p-1.5 rounded-md bg-[#0B1B15] hover:bg-white/10 border border-white/15 text-zinc-200 transition cursor-pointer"
+					>
+						{#if $soundEnabled}
+							<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+								<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+								<path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+								<path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+							</svg>
+						{:else}
+							<svg class="w-3.5 h-3.5 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+								<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+								<line x1="23" y1="9" x2="17" y2="15" />
+								<line x1="17" y1="9" x2="23" y2="15" />
+							</svg>
+						{/if}
+					</button>
+					<LangToggle />
+					<span class="hidden md:inline-block text-xs px-2.5 py-1 rounded-md bg-[#0B1B15] border border-white/15 font-mono text-zinc-300">
+						{room.code}
+					</span>
+					<button
+						type="button"
+						onclick={copyRoomLink}
+						title={$t.copyLink}
+						class="text-[11px] sm:text-xs px-2.5 py-1 rounded-md bg-[#0B1B15] hover:bg-white/10 border border-white/15 text-zinc-200 transition whitespace-nowrap cursor-pointer"
+					>
+						{copied ? $t.copied : $t.copyLink}
+					</button>
+					{#if room.phase !== 'FINISHED'}
+						<button
+							type="button"
+							onclick={() => voteTerminate(true)}
+							title={$t.voteTerminateTitle}
+							class="hidden sm:inline-block text-xs px-2.5 py-1 rounded-md bg-amber-950/60 hover:bg-amber-900/70 border border-amber-500/35 text-amber-200 transition whitespace-nowrap cursor-pointer"
+						>
+							{$t.endGameBtn}
+						</button>
+					{/if}
+					<button
+						type="button"
+						onclick={() => goto('/')}
+						class="hidden sm:inline-block text-xs px-2.5 py-1 rounded-md bg-red-950/60 hover:bg-red-900/70 border border-red-500/35 text-red-200 transition cursor-pointer"
+					>
+						{$t.leave}
+					</button>
+				</div>
 			</div>
 		</header>
 
