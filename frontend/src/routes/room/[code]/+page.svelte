@@ -137,9 +137,13 @@
 		const onFirstInteract = () => unlockAudio();
 		window.addEventListener('pointerdown', onFirstInteract, { once: true });
 		window.addEventListener('keydown', onFirstInteract, { once: true });
+		const tickTimer = setInterval(() => {
+			nowSec = Math.floor(Date.now() / 1000);
+		}, 1000);
 		return () => {
 			window.removeEventListener('pointerdown', onFirstInteract);
 			window.removeEventListener('keydown', onFirstInteract);
+			clearInterval(tickTimer);
 		};
 	});
 
@@ -214,6 +218,23 @@
 	function getDeckRemaining(tier: number) {
 		return $gameStore.deckCounts[tier - 1] ?? 0;
 	}
+
+	let nowSec = $state(Math.floor(Date.now() / 1000));
+
+	function formatDuration(totalSec: number): string {
+		const s = Math.max(0, Math.floor(totalSec));
+		const hrs = Math.floor(s / 3600);
+		const mins = Math.floor((s % 3600) / 60);
+		const secs = s % 60;
+		const pad = (n: number) => String(n).padStart(2, '0');
+		return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+	}
+
+	const gameDurationSec = $derived.by(() => {
+		if (!room?.started_at) return 0;
+		const end = room.phase === 'FINISHED' && room.finished_at ? room.finished_at : nowSec;
+		return Math.max(0, end - room.started_at);
+	});
 
 	const winner = $derived(room?.players.find((p) => p.id === room.winner_id));
 	const terminateVotes = $derived(room?.terminate_votes || []);
@@ -395,8 +416,16 @@
 				{/if}
 			</div>
 
-			<!-- Kanan: Suara, Bahasa, Room Code, Salin Link, Keluar -->
+			<!-- Kanan: Timer, Suara, Bahasa, Room Code, Salin Link, Akhiri, Keluar -->
 			<div class="flex items-center gap-1 sm:gap-2 shrink-0">
+				{#if room.started_at}
+					<span
+						class="text-[11px] sm:text-xs px-2 py-1 rounded-md bg-[#0B1B15] border border-white/15 font-mono tabular-nums text-emerald-300 whitespace-nowrap"
+						title={$t.gameDurationLabel}
+					>
+						⏱ {formatDuration(gameDurationSec)}
+					</span>
+				{/if}
 				<button
 					type="button"
 					onclick={toggleSound}
@@ -828,15 +857,20 @@
 					<GemIcon gem="crown" size={40} />
 				</div>
 				<h2 class="font-display text-2xl font-extrabold text-amber-400 mb-1">{$t.gameOverTitle}</h2>
-				<p class="text-sm text-zinc-300 mb-4">
+				<p class="text-sm text-zinc-300 mb-1">
 					{$t.winnerLabel} <strong class="text-white">{winner.username}</strong> ({winner.score} {$t.ptsLabel.toLowerCase()})
+				</p>
+				<p class="text-xs text-emerald-300/90 font-mono tabular-nums mb-4">
+					{$t.gameDurationLabel}: {formatDuration(gameDurationSec)}
 				</p>
 
 				<div class="space-y-1.5 text-left mb-5">
 					{#each [...room.players].sort((a, b) => b.score - a.score || a.card_count - b.card_count) as p, idx}
 						<div class="flex items-center justify-between rounded-lg bg-[#07120E] px-3 py-2 text-xs">
 							<span class="font-semibold text-zinc-200">#{idx + 1} {p.username}</span>
-							<span class="tabular-nums text-zinc-400">{p.score} {$t.ptsLabel.toLowerCase()} • {p.card_count} {$t.cardsUnit}</span>
+							<span class="tabular-nums text-zinc-400">
+								{p.score} {$t.ptsLabel.toLowerCase()} • {p.card_count} {$t.cardsUnit} • ⏱ {formatDuration(p.play_time_sec || 0)}
+							</span>
 						</div>
 					{/each}
 				</div>

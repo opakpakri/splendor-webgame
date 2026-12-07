@@ -44,6 +44,12 @@ func (r *Room) endTurnCheck(player *Player) {
 }
 
 func (r *Room) completeTurn(player *Player) {
+	now := time.Now().Unix()
+	if r.TurnStartedAt > 0 && now >= r.TurnStartedAt {
+		player.PlayTimeSec += now - r.TurnStartedAt
+	}
+	r.TurnStartedAt = now
+
 	CheckAndAwardNoble(r, player)
 
 	target := r.TargetPoints
@@ -69,6 +75,7 @@ func (r *Room) completeTurn(player *Player) {
 	r.TurnIndex = (r.TurnIndex + 1) % len(r.Players)
 	if r.Phase == PhaseFinalRound && r.TurnIndex == 0 {
 		r.Phase = PhaseFinished
+		r.FinishedAt = now
 		r.WinnerID = DetermineWinner(r.Players)
 		for _, p := range r.Players {
 			if p.ID == r.WinnerID {
@@ -359,7 +366,12 @@ func (r *Room) VoteTerminate(sessionToken string, agree bool) error {
 	r.AddLog(fmt.Sprintf("%s setuju mengakhiri permainan (%d/%d)", sender.Username, len(r.TerminateVotes), len(r.Players)))
 
 	if len(r.TerminateVotes) >= len(r.Players) {
+		now := time.Now().Unix()
+		if len(r.Players) > 0 && r.TurnStartedAt > 0 && now >= r.TurnStartedAt {
+			r.Players[r.TurnIndex].PlayTimeSec += now - r.TurnStartedAt
+		}
 		r.Phase = PhaseFinished
+		r.FinishedAt = now
 		r.WinnerID = DetermineWinner(r.Players)
 		r.TerminateVotes = make([]string, 0)
 		for _, p := range r.Players {

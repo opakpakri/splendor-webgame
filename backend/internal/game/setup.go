@@ -203,14 +203,19 @@ func (r *Room) StartGame(senderSessionToken string) error {
 		p.ReservedCnt = 0
 		p.Nobles = make([]Noble, 0)
 		p.CardCount = 0
+		p.PlayTimeSec = 0
 	}
 
+	now := time.Now().Unix()
 	r.TurnIndex = 0
 	r.Phase = PhasePlaying
 	r.WinnerID = ""
 	r.WasFinalRound = false
 	r.TerminateVotes = make([]string, 0)
-	r.LastUpdatedAt = time.Now().Unix()
+	r.StartedAt = now
+	r.FinishedAt = 0
+	r.TurnStartedAt = now
+	r.LastUpdatedAt = now
 	if multiplier > 1 {
 		r.AddLog(fmt.Sprintf("Dek diperbesar %dx (%d kartu, %d bangsawan) untuk target %d poin.", multiplier, 90*multiplier, nobleCount, r.TargetPoints))
 	}

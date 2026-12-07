@@ -75,6 +75,7 @@ type Player struct {
 	ReservedCnt  int     `json:"reserved_count"` // Lawan hanya melihat jumlahnya (0-3)
 	Nobles       []Noble `json:"nobles"`
 	CardCount    int     `json:"card_count"`     // Untuk tie-breaker
+	PlayTimeSec  int64   `json:"play_time_sec"`  // Total durasi giliran pemain (detik)
 }
 
 type RoomPhase string
@@ -106,6 +107,9 @@ type Room struct {
 	DeckTier3     []Card       `json:"-"`
 	WinnerID      string       `json:"winner_id,omitempty"`
 	Logs          []string     `json:"logs"`
+	StartedAt     int64        `json:"started_at,omitempty"`
+	FinishedAt    int64        `json:"finished_at,omitempty"`
+	TurnStartedAt int64        `json:"turn_started_at,omitempty"`
 	LastUpdatedAt int64        `json:"-"`
 	WasFinalRound bool         `json:"-"` // Melacak apakah PhaseDiscardExcess berasal dari PhaseFinalRound
 }

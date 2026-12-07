@@ -32,6 +32,7 @@ export interface Player {
 	reserved_count: number;
 	nobles: Noble[];
 	card_count: number;
+	play_time_sec: number;
 }
 
 export type RoomPhase = 'LOBBY' | 'PLAYING' | 'DISCARD_EXCESS' | 'FINAL_ROUND' | 'FINISHED';
@@ -51,6 +52,9 @@ export interface Room {
 	board_tier3: (Card | null)[];
 	winner_id?: string;
 	logs: string[];
+	started_at?: number;
+	finished_at?: number;
+	turn_started_at?: number;
 }
 
 export interface GameState {
