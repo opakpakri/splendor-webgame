@@ -4,7 +4,7 @@ import "testing"
 
 func setupTestRoom(t *testing.T, playerCount int) (*Room, []string) {
 	t.Helper()
-	r := NewRoom("TST-123")
+	r := NewRoom("TST-123", 15)
 	tokens := make([]string, playerCount)
 	for i := 0; i < playerCount; i++ {
 		tok := "sess-" + string(rune('a'+i))

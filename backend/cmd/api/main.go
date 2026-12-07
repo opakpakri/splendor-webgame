@@ -36,7 +36,11 @@ func main() {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		code := hub.CreateRoom()
+		var req struct {
+			TargetPoints int `json:"target_points"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		code := hub.CreateRoom(req.TargetPoints)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{
 			"room_code": code,

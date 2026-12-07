@@ -39,6 +39,7 @@ export type RoomPhase = 'LOBBY' | 'PLAYING' | 'DISCARD_EXCESS' | 'FINAL_ROUND' |
 export interface Room {
 	code: string;
 	phase: RoomPhase;
+	target_points: number;
 	players: Player[];
 	turn_index: number;
 	bank: GemSet;

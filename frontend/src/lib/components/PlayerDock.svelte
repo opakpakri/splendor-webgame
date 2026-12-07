@@ -20,6 +20,7 @@
 		myReserved: Card[];
 		isMyTurn: boolean;
 		phase: RoomPhase;
+		targetPoints?: number;
 		compact?: boolean;
 		onSelectReserved: (card: Card, slotIndex: number) => void;
 		onDiscardTokens: (tokens: GemColor[]) => void;
@@ -30,6 +31,7 @@
 		myReserved,
 		isMyTurn,
 		phase,
+		targetPoints = 15,
 		compact = false,
 		onSelectReserved,
 		onDiscardTokens
@@ -67,7 +69,7 @@
 	}
 
 	const canActOnCards = $derived(isMyTurn && (phase === 'PLAYING' || phase === 'FINAL_ROUND'));
-	const pointsToGo = $derived(Math.max(0, 15 - (player?.score || 0)));
+	const pointsToGo = $derived(Math.max(0, targetPoints - (player?.score || 0)));
 </script>
 
 {#if compact}
@@ -79,7 +81,7 @@
 				<span class="font-display text-lg font-extrabold tabular-nums text-amber-400 leading-none">
 					{player?.score ?? 0}
 				</span>
-				<span class="text-[11px] text-zinc-400 tabular-nums">/ 15</span>
+				<span class="text-[11px] text-zinc-400 tabular-nums">/ {targetPoints}</span>
 				<span class="ml-1.5 text-[11px] text-zinc-300 font-medium truncate max-w-[110px]">
 					{player?.username || ''}
 				</span>
@@ -128,12 +130,12 @@
 						{#each STANDARD_GEMS as gem}
 							{@const bon = player.bonuses[gem] || 0}
 							<div
-								class="w-8 h-8 rounded-md border flex flex-col items-center justify-center text-xs font-bold tabular-nums
+								class="w-9 h-9 rounded-lg border flex flex-col items-center justify-center text-sm font-bold tabular-nums
 								{bon > 0
 									? `${GEM_META[gem].bg} ${GEM_META[gem].text} ${GEM_META[gem].border} shadow`
 									: 'bg-[#07120E] border-white/15 text-zinc-400'}"
 							>
-								<GemIcon {gem} size={11} class="opacity-85" />
+								<GemIcon {gem} size={13} class="opacity-85" />
 								<span class="leading-none mt-0.5">{bon}</span>
 							</div>
 						{/each}
@@ -147,7 +149,7 @@
 								type="button"
 								disabled={!mustDiscard || remaining <= 0 || discardStaged.length >= discardNeeded}
 								onclick={() => stageDiscard(gem)}
-								class="w-8 h-7 rounded-full border flex items-center justify-center text-xs font-extrabold tabular-nums
+								class="w-9 h-8 rounded-full border flex items-center justify-center text-sm font-extrabold tabular-nums
 								{mustDiscard && remaining > 0 && discardStaged.length < discardNeeded
 									? 'border-red-400 ring-1 ring-red-400/50 cursor-pointer'
 									: 'cursor-default'}
@@ -206,7 +208,7 @@
 					{player?.score ?? 0}
 				</span>
 				<span class="text-[10px] text-zinc-400 tabular-nums">
-					{pointsToGo > 0 ? `${pointsToGo} ${$t.toGo}` : $t.reached15}
+					{pointsToGo > 0 ? `${pointsToGo} ${$t.toGo}` : $t.reachedTarget}
 				</span>
 			</div>
 
@@ -223,13 +225,13 @@
 						{#each STANDARD_GEMS as gem}
 							{@const bon = player.bonuses[gem] || 0}
 							<div
-								class="w-8 h-8 rounded-md border flex flex-col items-center justify-center text-xs font-bold tabular-nums
+								class="w-10 h-10 rounded-lg border flex flex-col items-center justify-center text-sm font-bold tabular-nums
 								{bon > 0
 									? `${GEM_META[gem].bg} ${GEM_META[gem].text} ${GEM_META[gem].border} shadow`
-									: 'bg-[#07120E] border-white/10 text-zinc-500'}"
+									: 'bg-[#07120E] border-white/15 text-zinc-400'}"
 								title="Diskon {GEM_META[gem].label}: {bon}"
 							>
-								<GemIcon {gem} size={10} class="opacity-80" />
+								<GemIcon {gem} size={14} class="opacity-85" />
 								<span class="leading-none mt-0.5">{bon}</span>
 							</div>
 						{/each}
@@ -244,13 +246,13 @@
 								type="button"
 								disabled={!mustDiscard || remaining <= 0 || discardStaged.length >= discardNeeded}
 								onclick={() => stageDiscard(gem)}
-								class="w-8 h-6 rounded-full border flex items-center justify-center text-xs font-bold tabular-nums transition
+								class="w-10 h-8 rounded-full border flex items-center justify-center text-sm font-extrabold tabular-nums transition
 								{mustDiscard && remaining > 0 && discardStaged.length < discardNeeded
 									? 'border-red-400 ring-1 ring-red-400/50 cursor-pointer hover:scale-105'
 									: 'cursor-default'}
 								{remaining > 0
-									? `${GEM_META[gem].bg} ${GEM_META[gem].text} ${GEM_META[gem].border}`
-									: 'bg-[#07120E] border-white/10 text-zinc-600'}"
+									? `${GEM_META[gem].bg} ${GEM_META[gem].text} ${GEM_META[gem].border} shadow`
+									: 'bg-[#07120E] border-white/15 text-zinc-500'}"
 								title="Token {GEM_META[gem].label}: {owned}"
 							>
 								{remaining}

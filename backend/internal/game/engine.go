@@ -46,15 +46,20 @@ func (r *Room) endTurnCheck(player *Player) {
 func (r *Room) completeTurn(player *Player) {
 	CheckAndAwardNoble(r, player)
 
-	if player.Score >= 15 && r.Phase == PhasePlaying {
+	target := r.TargetPoints
+	if target <= 0 {
+		target = 15
+	}
+
+	if player.Score >= target && r.Phase == PhasePlaying {
 		r.Phase = PhaseFinalRound
-		r.AddLog(fmt.Sprintf("%s mencapai %d poin! Ronde terakhir dimulai.", player.Username, player.Score))
+		r.AddLog(fmt.Sprintf("%s mencapai %d poin (target %d)! Ronde terakhir dimulai.", player.Username, player.Score, target))
 	} else if r.WasFinalRound && r.Phase == PhaseDiscardExcess {
 		r.Phase = PhaseFinalRound
 	} else if r.Phase == PhaseDiscardExcess {
-		if player.Score >= 15 {
+		if player.Score >= target {
 			r.Phase = PhaseFinalRound
-			r.AddLog(fmt.Sprintf("%s mencapai %d poin! Ronde terakhir dimulai.", player.Username, player.Score))
+			r.AddLog(fmt.Sprintf("%s mencapai %d poin (target %d)! Ronde terakhir dimulai.", player.Username, player.Score, target))
 		} else {
 			r.Phase = PhasePlaying
 		}

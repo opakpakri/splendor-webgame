@@ -6,11 +6,15 @@ import (
 	"time"
 )
 
-// NewRoom membuat room baru dalam fase LOBBY.
-func NewRoom(code string) *Room {
+// NewRoom membuat room baru dalam fase LOBBY dengan target poin menang (default 15).
+func NewRoom(code string, targetPoints int) *Room {
+	if targetPoints < 15 || targetPoints > 50 {
+		targetPoints = 15
+	}
 	return &Room{
 		Code:          code,
 		Phase:         PhaseLobby,
+		TargetPoints:  targetPoints,
 		Players:       make([]*Player, 0, 4),
 		Bank:          NewGemSet(),
 		Nobles:        make([]Noble, 0),

@@ -7,6 +7,7 @@
 	import { t } from '$lib/i18n';
 
 	let username = $state('');
+	let targetPoints = $state(15);
 	let roomCodeInput = $state('');
 	let creating = $state(false);
 	let joining = $state(false);
@@ -26,7 +27,12 @@
 		creating = true;
 		try {
 			saveUsername(cleanName);
-			const res = await fetch('/api/rooms', { method: 'POST' });
+			const clampedTarget = Math.min(50, Math.max(15, Number(targetPoints) || 15));
+			const res = await fetch('/api/rooms', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ target_points: clampedTarget })
+			});
 			if (!res.ok) throw new Error($t.errCreateRoom);
 			const data = await res.json();
 			await goto(`/room/${data.room_code}`);
@@ -91,7 +97,7 @@
 		{/if}
 
 		<!-- Input Username -->
-		<div class="mb-5">
+		<div class="mb-4">
 			<label for="username" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
 				{$t.playerNameLabel}
 			</label>
@@ -103,6 +109,38 @@
 				placeholder={$t.playerNamePlaceholder}
 				class="w-full rounded-lg bg-[#07120E] border border-white/15 px-3.5 py-2.5 text-sm text-[#F4F4F0] placeholder-zinc-500 focus:outline-none focus:border-amber-400"
 			/>
+		</div>
+
+		<!-- Target Poin Menang (Custom) -->
+		<div class="mb-5">
+			<div class="flex items-center justify-between mb-1.5">
+				<label for="target-points" class="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+					{$t.targetPointsLabel}
+				</label>
+				<span class="text-[11px] text-zinc-500">{$t.targetPointsHint}</span>
+			</div>
+			<div class="flex items-center gap-2">
+				{#each [15, 20, 25] as preset}
+					<button
+						type="button"
+						onclick={() => (targetPoints = preset)}
+						class="px-3 py-2 rounded-lg text-xs font-bold tabular-nums border transition cursor-pointer
+						{targetPoints === preset
+							? 'bg-amber-400/20 border-amber-400 text-amber-300'
+							: 'bg-[#07120E] border-white/15 text-zinc-300 hover:bg-white/5'}"
+					>
+						{preset}
+					</button>
+				{/each}
+				<input
+					id="target-points"
+					type="number"
+					min={15}
+					max={50}
+					bind:value={targetPoints}
+					class="flex-1 min-w-0 rounded-lg bg-[#07120E] border border-white/15 px-3 py-2 text-sm text-center font-bold tabular-nums text-[#F4F4F0] focus:outline-none focus:border-amber-400"
+				/>
+			</div>
 		</div>
 
 		<!-- Buat Room Baru -->

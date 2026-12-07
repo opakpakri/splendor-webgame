@@ -263,8 +263,13 @@
 			<div class="flex items-center justify-between border-b border-white/10 pb-4 mb-5">
 				<div>
 					<div class="text-xs uppercase tracking-wider text-zinc-400">{$t.roomCodeLabel}</div>
-					<div class="font-display text-2xl font-extrabold tracking-widest text-amber-400">
-						{room.code}
+					<div class="flex items-center gap-2.5">
+						<span class="font-display text-2xl font-extrabold tracking-widest text-amber-400">
+							{room.code}
+						</span>
+						<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 tabular-nums">
+							{$t.targetBadge}: {room.target_points || 15} {$t.ptsLabel}
+						</span>
 					</div>
 				</div>
 				<div class="flex items-center gap-2">
@@ -549,6 +554,7 @@
 				myReserved={$gameStore.myReserved}
 				{isMyTurn}
 				phase={room.phase}
+				targetPoints={room.target_points || 15}
 				compact={true}
 				onSelectReserved={(card, slotIndex) => {
 					activeSelection = {
@@ -570,6 +576,7 @@
 				myReserved={$gameStore.myReserved}
 				{isMyTurn}
 				phase={room.phase}
+				targetPoints={room.target_points || 15}
 				onSelectReserved={(card, slotIndex) => {
 					activeSelection = {
 						kind: 'CARD',
