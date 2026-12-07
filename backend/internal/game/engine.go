@@ -1,0 +1,316 @@
+package game
+
+import (
+	"fmt"
+	"strings"
+	"time"
+)
+
+func (r *Room) validateTurn(sessionToken string) (*Player, error) {
+	if r.Phase != PhasePlaying && r.Phase != PhaseFinalRound {
+		return nil, fmt.Errorf("bukan fase bermain aktif")
+	}
+	if len(r.Players) == 0 {
+		return nil, fmt.Errorf("tidak ada pemain")
+	}
+	current := r.Players[r.TurnIndex]
+	if current.SessionToken != sessionToken {
+		return nil, fmt.Errorf("bukan giliran Anda")
+	}
+	return current, nil
+}
+
+func (r *Room) getBoardAndDeck(tier int) ([]*Card, *[]Card, error) {
+	switch tier {
+	case 1:
+		return r.BoardTier1, &r.DeckTier1, nil
+	case 2:
+		return r.BoardTier2, &r.DeckTier2, nil
+	case 3:
+		return r.BoardTier3, &r.DeckTier3, nil
+	default:
+		return nil, nil, fmt.Errorf("tier tidak valid: %d", tier)
+	}
+}
+
+func (r *Room) endTurnCheck(player *Player) {
+	if player.Tokens.Total() > 10 {
+		r.WasFinalRound = (r.Phase == PhaseFinalRound)
+		r.Phase = PhaseDiscardExcess
+		r.AddLog(fmt.Sprintf("%s memiliki %d token (>10), harus membuang kelebihan", player.Username, player.Tokens.Total()))
+		return
+	}
+	r.completeTurn(player)
+}
+
+func (r *Room) completeTurn(player *Player) {
+	CheckAndAwardNoble(r, player)
+
+	if player.Score >= 15 && r.Phase == PhasePlaying {
+		r.Phase = PhaseFinalRound
+		r.AddLog(fmt.Sprintf("%s mencapai %d poin! Ronde terakhir dimulai.", player.Username, player.Score))
+	} else if r.WasFinalRound && r.Phase == PhaseDiscardExcess {
+		r.Phase = PhaseFinalRound
+	} else if r.Phase == PhaseDiscardExcess {
+		if player.Score >= 15 {
+			r.Phase = PhaseFinalRound
+			r.AddLog(fmt.Sprintf("%s mencapai %d poin! Ronde terakhir dimulai.", player.Username, player.Score))
+		} else {
+			r.Phase = PhasePlaying
+		}
+	}
+	r.WasFinalRound = false
+
+	r.TurnIndex = (r.TurnIndex + 1) % len(r.Players)
+	if r.Phase == PhaseFinalRound && r.TurnIndex == 0 {
+		r.Phase = PhaseFinished
+		r.WinnerID = DetermineWinner(r.Players)
+		for _, p := range r.Players {
+			if p.ID == r.WinnerID {
+				r.AddLog(fmt.Sprintf("Permainan selesai! Pemenang: %s (%d poin)", p.Username, p.Score))
+				break
+			}
+		}
+	}
+}
+
+// TakeTokens memproses pengambilan 3 token warna berbeda atau 2 token warna sama.
+func (r *Room) TakeTokens(sessionToken string, tokens []GemColor) error {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	r.LastUpdatedAt = time.Now().Unix()
+
+	player, err := r.validateTurn(sessionToken)
+	if err != nil {
+		return err
+	}
+
+	n := len(tokens)
+	if n == 0 || n > 3 {
+		return fmt.Errorf("jumlah token harus 1 hingga 3")
+	}
+
+	for _, t := range tokens {
+		if !IsStandardGem(t) {
+			return fmt.Errorf("tidak dapat mengambil token %s secara langsung", t)
+		}
+	}
+
+	if n == 2 && tokens[0] == tokens[1] {
+		// Ambil 2 warna sama: stok bank minimal 4
+		color := tokens[0]
+		if r.Bank[color] < 4 {
+			return fmt.Errorf("stok %s di bank kurang dari 4", GemNameID(color))
+		}
+		r.Bank[color] -= 2
+		player.Tokens[color] += 2
+		r.AddLog(fmt.Sprintf("%s mengambil 2 token %s", player.Username, GemNameID(color)))
+	} else {
+		// Ambil warna berbeda (normalnya 3, atau <3 jika warna tersedia di bank < 3)
+		seen := make(map[GemColor]bool)
+		for _, t := range tokens {
+			if seen[t] {
+				return fmt.Errorf("warna token harus berbeda jika bukan 2 warna sama")
+			}
+			seen[t] = true
+			if r.Bank[t] < 1 {
+				return fmt.Errorf("stok %s di bank habis", GemNameID(t))
+			}
+		}
+
+		// Jika ambil kurang dari 3, pastikan memang warna tersedia di bank <= n
+		if n < 3 {
+			availableColors := 0
+			for _, c := range StandardGems {
+				if r.Bank[c] > 0 {
+					availableColors++
+				}
+			}
+			if availableColors > n {
+				return fmt.Errorf("harus mengambil 3 warna berbeda jika tersedia di bank")
+			}
+		}
+
+		names := make([]string, 0, n)
+		for _, t := range tokens {
+			r.Bank[t]--
+			player.Tokens[t]++
+			names = append(names, GemNameID(t))
+		}
+		r.AddLog(fmt.Sprintf("%s mengambil %d token: %s", player.Username, n, strings.Join(names, ", ")))
+	}
+
+	r.endTurnCheck(player)
+	return nil
+}
+
+// ReserveCard menyimpan kartu dari papan atau dek tertutup ke tangan pemain.
+func (r *Room) ReserveCard(sessionToken, source string, tier, slotIndex int) error {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	r.LastUpdatedAt = time.Now().Unix()
+
+	player, err := r.validateTurn(sessionToken)
+	if err != nil {
+		return err
+	}
+
+	if len(player.Reserved) >= 3 {
+		return fmt.Errorf("slot cadangan sudah penuh (maksimal 3)")
+	}
+
+	board, deck, err := r.getBoardAndDeck(tier)
+	if err != nil {
+		return err
+	}
+
+	var reservedCard Card
+	switch source {
+	case "BOARD":
+		if slotIndex < 0 || slotIndex >= 4 || board[slotIndex] == nil {
+			return fmt.Errorf("slot kartu di papan kosong atau tidak valid")
+		}
+		reservedCard = *board[slotIndex]
+		if len(*deck) > 0 {
+			next := (*deck)[0]
+			*deck = (*deck)[1:]
+			board[slotIndex] = &next
+		} else {
+			board[slotIndex] = nil
+		}
+		r.AddLog(fmt.Sprintf("%s mencadangkan kartu Tier %d dari papan", player.Username, tier))
+	case "DECK":
+		if len(*deck) == 0 {
+			return fmt.Errorf("dek Tier %d sudah habis", tier)
+		}
+		reservedCard = (*deck)[0]
+		*deck = (*deck)[1:]
+		r.AddLog(fmt.Sprintf("%s mencadangkan kartu tertutup dari dek Tier %d", player.Username, tier))
+	default:
+		return fmt.Errorf("source reserve tidak valid: %s", source)
+	}
+
+	player.Reserved = append(player.Reserved, reservedCard)
+	player.ReservedCnt = len(player.Reserved)
+
+	if r.Bank[Gold] > 0 {
+		r.Bank[Gold]--
+		player.Tokens[Gold]++
+	}
+
+	r.endTurnCheck(player)
+	return nil
+}
+
+// BuyCard membeli kartu dari papan atau dari kartu cadangan pemain.
+func (r *Room) BuyCard(sessionToken, source string, tier, slotIndex int) error {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	r.LastUpdatedAt = time.Now().Unix()
+
+	player, err := r.validateTurn(sessionToken)
+	if err != nil {
+		return err
+	}
+
+	var targetCard Card
+	switch source {
+	case "BOARD":
+		board, _, err := r.getBoardAndDeck(tier)
+		if err != nil {
+			return err
+		}
+		if slotIndex < 0 || slotIndex >= 4 || board[slotIndex] == nil {
+			return fmt.Errorf("slot kartu di papan kosong atau tidak valid")
+		}
+		targetCard = *board[slotIndex]
+	case "RESERVED":
+		if slotIndex < 0 || slotIndex >= len(player.Reserved) {
+			return fmt.Errorf("slot kartu cadangan tidak valid")
+		}
+		targetCard = player.Reserved[slotIndex]
+	default:
+		return fmt.Errorf("source pembelian tidak valid: %s", source)
+	}
+
+	payment, ok := CalculatePayment(player, targetCard)
+	if !ok {
+		return fmt.Errorf("token dan diskon tidak mencukupi")
+	}
+
+	// Potong token pemain dan kembalikan ke bank
+	for _, color := range AllGems {
+		if payment[color] > 0 {
+			player.Tokens[color] -= payment[color]
+			r.Bank[color] += payment[color]
+		}
+	}
+
+	// Hapus kartu dari sumbernya
+	if source == "BOARD" {
+		board, deck, _ := r.getBoardAndDeck(tier)
+		if len(*deck) > 0 {
+			next := (*deck)[0]
+			*deck = (*deck)[1:]
+			board[slotIndex] = &next
+		} else {
+			board[slotIndex] = nil
+		}
+	} else {
+		player.Reserved = append(player.Reserved[:slotIndex], player.Reserved[slotIndex+1:]...)
+		player.ReservedCnt = len(player.Reserved)
+	}
+
+	// Tambahkan bonus & skor ke pemain
+	player.Score += targetCard.Points
+	player.Bonuses[targetCard.Discount]++
+	player.CardCount++
+
+	r.AddLog(fmt.Sprintf("%s membeli kartu Tier %d (%s, +%d poin)", player.Username, targetCard.Tier, GemNameID(targetCard.Discount), targetCard.Points))
+
+	r.endTurnCheck(player)
+	return nil
+}
+
+// DiscardTokens membuang kelebihan token saat fase DISCARD_EXCESS.
+func (r *Room) DiscardTokens(sessionToken string, tokens []GemColor) error {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	r.LastUpdatedAt = time.Now().Unix()
+
+	if r.Phase != PhaseDiscardExcess {
+		return fmt.Errorf("tidak sedang dalam fase pembuangan token")
+	}
+	player := r.Players[r.TurnIndex]
+	if player.SessionToken != sessionToken {
+		return fmt.Errorf("bukan giliran Anda")
+	}
+
+	total := player.Tokens.Total()
+	needed := total - 10
+	if len(tokens) != needed {
+		return fmt.Errorf("harus membuang tepat %d token", needed)
+	}
+
+	// Simulasikan pengurangan agar tidak negatif
+	counts := make(map[GemColor]int)
+	for _, t := range tokens {
+		counts[t]++
+	}
+	for c, cnt := range counts {
+		if player.Tokens[c] < cnt {
+			return fmt.Errorf("jumlah token %s tidak mencukupi untuk dibuang", GemNameID(c))
+		}
+	}
+
+	names := make([]string, 0, len(tokens))
+	for _, t := range tokens {
+		player.Tokens[t]--
+		r.Bank[t]++
+		names = append(names, GemNameID(t))
+	}
+	r.AddLog(fmt.Sprintf("%s membuang %d token: %s", player.Username, len(tokens), strings.Join(names, ", ")))
+
+	r.completeTurn(player)
+	return nil
+}

@@ -1,0 +1,685 @@
+<script lang="ts">
+	import { page } from '$app/stores';
+	import { goto } from '$app/navigation';
+	import { onMount, onDestroy } from 'svelte';
+	import { fly, scale } from 'svelte/transition';
+	import { flip } from 'svelte/animate';
+	import { cubicOut } from 'svelte/easing';
+	import GemIcon from '$lib/components/GemIcon.svelte';
+	import LangToggle from '$lib/components/LangToggle.svelte';
+	import CardComponent from '$lib/components/Card.svelte';
+	import CardModal from '$lib/components/CardModal.svelte';
+	import TokenStack from '$lib/components/TokenStack.svelte';
+	import PlayerSidebar from '$lib/components/PlayerSidebar.svelte';
+	import PlayerDock from '$lib/components/PlayerDock.svelte';
+	import { t } from '$lib/i18n';
+	import {
+		type Card,
+		gameStore,
+		connectAndJoin,
+		disconnect,
+		startGame,
+		takeTokens,
+		reserveCard,
+		buyCard,
+		discardTokens,
+		getSavedUsername,
+		saveUsername,
+		STANDARD_GEMS,
+		GEM_META
+	} from '$lib/stores/game';
+
+	const roomCode = $derived(($page.params.code || '').toUpperCase());
+
+	let usernamePrompt = $state('');
+	let needsUsername = $state(false);
+	let copied = $state(false);
+
+	type ActiveSelection =
+		| {
+				kind: 'CARD';
+				card: Card;
+				source: 'BOARD' | 'RESERVED';
+				tier: number;
+				slotIndex: number;
+		  }
+		| {
+				kind: 'DECK';
+				tier: number;
+				roman: string;
+				remaining: number;
+				pattern: string;
+				border: string;
+		  }
+		| null;
+
+	let activeSelection = $state<ActiveSelection>(null);
+
+	interface FlyingGhost {
+		id: number;
+		card?: Card;
+		deck?: { roman: string; pattern: string; border: string };
+		left: number;
+		top: number;
+		width: number;
+		height: number;
+		dx: number;
+		dy: number;
+		active: boolean;
+	}
+
+	let flyingGhosts = $state<FlyingGhost[]>([]);
+	let ghostCounter = 0;
+
+	function findVisibleEl(selector: string): HTMLElement | null {
+		if (typeof document === 'undefined') return null;
+		const els = document.querySelectorAll<HTMLElement>(selector);
+		for (const el of els) {
+			if (el.offsetParent !== null || el.getBoundingClientRect().width > 0) {
+				return el;
+			}
+		}
+		return null;
+	}
+
+	function launchFlyingCard(
+		fromSelector: string,
+		toSelector: string,
+		payload: { card?: Card; deck?: { roman: string; pattern: string; border: string } }
+	) {
+		const fromEl = findVisibleEl(fromSelector);
+		const toEl = findVisibleEl(toSelector);
+		if (!fromEl || !toEl) return;
+
+		const fromRect = fromEl.getBoundingClientRect();
+		const toRect = toEl.getBoundingClientRect();
+
+		const dx = toRect.left + toRect.width / 2 - (fromRect.left + fromRect.width / 2);
+		const dy = toRect.top + toRect.height / 2 - (fromRect.top + fromRect.height / 2);
+		const id = ++ghostCounter;
+
+		flyingGhosts = [
+			...flyingGhosts,
+			{
+				id,
+				card: payload.card,
+				deck: payload.deck,
+				left: fromRect.left,
+				top: fromRect.top,
+				width: fromRect.width,
+				height: fromRect.height,
+				dx,
+				dy,
+				active: false
+			}
+		];
+
+		requestAnimationFrame(() => {
+			requestAnimationFrame(() => {
+				flyingGhosts = flyingGhosts.map((g) => (g.id === id ? { ...g, active: true } : g));
+			});
+		});
+
+		setTimeout(() => {
+			flyingGhosts = flyingGhosts.filter((g) => g.id !== id);
+		}, 820);
+	}
+
+	onMount(() => {
+		const saved = getSavedUsername();
+		if (saved) {
+			connectAndJoin(roomCode, saved);
+		} else {
+			needsUsername = true;
+		}
+	});
+
+	onDestroy(() => {
+		disconnect();
+	});
+
+	function handleJoinWithUsername(e: SubmitEvent) {
+		e.preventDefault();
+		const clean = usernamePrompt.trim();
+		if (!clean) return;
+		saveUsername(clean);
+		needsUsername = false;
+		connectAndJoin(roomCode, clean);
+	}
+
+	function copyRoomLink() {
+		if (typeof window === 'undefined') return;
+		navigator.clipboard?.writeText(window.location.href);
+		copied = true;
+		setTimeout(() => (copied = false), 2000);
+	}
+
+	const room = $derived($gameStore.room);
+	const myPlayer = $derived(room?.players.find((p) => p.id === $gameStore.myPlayerID));
+	const currentTurnPlayer = $derived(room ? room.players[room.turn_index] : undefined);
+	const isMyTurn = $derived(
+		Boolean(room && currentTurnPlayer && currentTurnPlayer.id === $gameStore.myPlayerID)
+	);
+	const canAct = $derived(
+		isMyTurn && (room?.phase === 'PLAYING' || room?.phase === 'FINAL_ROUND')
+	);
+
+	$effect(() => {
+		if (!canAct && activeSelection) {
+			activeSelection = null;
+		}
+	});
+
+	const tiers = [
+		{ tier: 3, roman: 'III', pattern: 'deck-pattern-3', border: 'border-indigo-300/40' },
+		{ tier: 2, roman: 'II', pattern: 'deck-pattern-2', border: 'border-amber-200/40' },
+		{ tier: 1, roman: 'I', pattern: 'deck-pattern-1', border: 'border-emerald-200/40' }
+	];
+
+	function getBoardRow(tier: number) {
+		if (!room) return [];
+		if (tier === 3) return room.board_tier3;
+		if (tier === 2) return room.board_tier2;
+		return room.board_tier1;
+	}
+
+	function getDeckRemaining(tier: number) {
+		return $gameStore.deckCounts[tier - 1] ?? 0;
+	}
+
+	const winner = $derived(room?.players.find((p) => p.id === room.winner_id));
+</script>
+
+<!-- Modal Input Username jika langsung membuka link room -->
+{#if needsUsername}
+	<main class="min-h-screen tabletop-surface flex items-center justify-center p-4">
+		<form
+			onsubmit={handleJoinWithUsername}
+			class="w-full max-w-sm bg-[#0B1B15]/95 border border-amber-400/25 rounded-2xl p-6 shadow-2xl"
+		>
+			<h2 class="font-display text-xl font-bold text-amber-300 mb-1">{$t.joinRoomTitle} {roomCode}</h2>
+			<p class="text-xs text-zinc-400 mb-4">{$t.joinRoomDesc}</p>
+			<input
+				type="text"
+				maxlength={20}
+				bind:value={usernamePrompt}
+				placeholder={$t.yourNamePlaceholder}
+				class="w-full rounded-lg bg-[#07120E] border border-white/15 px-3.5 py-2.5 text-sm text-[#F4F4F0] mb-3 focus:outline-none focus:border-amber-400"
+			/>
+			<button
+				type="submit"
+				class="w-full rounded-lg bg-gradient-to-b from-[#E5C158] to-[#B89027] hover:brightness-110 text-[#121814] font-bold text-sm py-2.5 transition cursor-pointer"
+			>
+				{$t.enterTable}
+			</button>
+		</form>
+	</main>
+{:else if !room}
+	<main class="min-h-screen tabletop-surface flex flex-col items-center justify-center p-4 gap-3">
+		{#if $gameStore.error}
+			<div class="bg-[#0B1B15]/95 border border-red-500/40 rounded-xl p-5 max-w-sm text-center">
+				<p class="text-sm text-red-200 mb-4">{$gameStore.error}</p>
+				<button
+					type="button"
+					onclick={() => goto('/')}
+					class="rounded-lg bg-white/10 hover:bg-white/20 px-4 py-2 text-xs font-semibold cursor-pointer"
+				>
+					{$t.backToLobby}
+				</button>
+			</div>
+		{:else}
+			<div class="text-sm text-zinc-300">{$t.connectingToRoom} {roomCode}...</div>
+		{/if}
+	</main>
+{:else if room.phase === 'LOBBY'}
+	<main class="min-h-screen tabletop-surface flex items-center justify-center p-4">
+		<div class="w-full max-w-lg bg-[#0B1B15]/92 border border-amber-400/25 rounded-2xl p-6 shadow-2xl">
+			<div class="flex items-center justify-between border-b border-white/10 pb-4 mb-5">
+				<div>
+					<div class="text-xs uppercase tracking-wider text-zinc-400">{$t.roomCodeLabel}</div>
+					<div class="font-display text-2xl font-extrabold tracking-widest text-amber-400">
+						{room.code}
+					</div>
+				</div>
+				<div class="flex items-center gap-2">
+					<LangToggle />
+					<button
+						type="button"
+						onclick={copyRoomLink}
+						class="rounded-lg bg-[#07120E] hover:bg-white/10 border border-white/15 px-3 py-2 text-xs font-semibold text-zinc-200 transition cursor-pointer"
+					>
+						{copied ? $t.linkCopied : $t.copyLink}
+					</button>
+				</div>
+			</div>
+
+			{#if $gameStore.error}
+				<div class="mb-4 rounded-lg bg-red-950/50 border border-red-500/40 px-3 py-2 text-xs text-red-200">
+					{$gameStore.error}
+				</div>
+			{/if}
+
+			<div class="mb-5">
+				<div class="flex items-center justify-between text-xs text-zinc-400 mb-2">
+					<span class="uppercase tracking-wider font-semibold">{$t.playersLabel} ({room.players.length}/4)</span>
+					<span>{$t.minPlayers}</span>
+				</div>
+				<div class="space-y-2">
+					{#each room.players as p}
+						<div class="flex items-center justify-between rounded-lg bg-[#07120E] border border-white/10 px-3.5 py-2.5">
+							<div class="flex items-center gap-2">
+								<span class="w-2 h-2 rounded-full {p.connected ? 'bg-emerald-400' : 'bg-zinc-600'}"></span>
+								<span class="font-semibold text-sm text-[#F4F4F0]">{p.username}</span>
+								{#if p.id === $gameStore.myPlayerID}
+									<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-zinc-300">{$t.youBadge}</span>
+								{/if}
+							</div>
+							{#if p.is_host}
+								<span class="text-[11px] font-semibold text-amber-400">Host</span>
+							{/if}
+						</div>
+					{/each}
+				</div>
+			</div>
+
+			<div class="flex items-center gap-2">
+				<button
+					type="button"
+					onclick={() => goto('/')}
+					class="rounded-lg bg-[#07120E] hover:bg-white/10 border border-white/10 px-4 py-2.5 text-sm font-semibold text-zinc-300 transition cursor-pointer"
+				>
+					{$t.leave}
+				</button>
+				{#if myPlayer?.is_host}
+					<button
+						type="button"
+						disabled={room.players.length < 2}
+						onclick={startGame}
+						class="flex-1 rounded-lg bg-gradient-to-b from-[#E5C158] to-[#B89027] hover:brightness-110 disabled:bg-zinc-800 disabled:from-zinc-800 disabled:to-zinc-800 disabled:text-zinc-500 text-[#121814] font-bold text-sm py-2.5 transition cursor-pointer disabled:cursor-not-allowed"
+					>
+						{room.players.length < 2 ? $t.waitingPlayers : $t.startGame}
+					</button>
+				{:else}
+					<div class="flex-1 text-center text-xs text-zinc-400 py-2.5">
+						{$t.waitingHost}
+					</div>
+				{/if}
+			</div>
+		</div>
+	</main>
+{:else}
+	<!-- PAPAN PERMAINAN UTAMA (Mobile: Board/Players/Logs scroll, Chip Tray Stay di bawah; Desktop: Single-Screen) -->
+	<div class="h-screen w-full overflow-hidden tabletop-surface flex flex-col">
+		<!-- Top Bar -->
+		<header class="h-12 shrink-0 bg-[#081510]/90 border-b border-white/10 px-3 sm:px-5 flex items-center justify-between gap-2">
+			<!-- Kiri: Logo + Keluar di mobile -->
+			<div class="flex items-center gap-2">
+				<GemIcon gem="diamond" size={18} />
+				<span class="hidden sm:inline font-display font-bold tracking-[0.16em] text-amber-300 text-base">SPLENDOR</span>
+				<button
+					type="button"
+					onclick={() => goto('/')}
+					class="sm:hidden text-[11px] px-2.5 py-1 rounded-md bg-red-950/60 border border-red-500/35 text-red-200 cursor-pointer"
+				>
+					{$t.leave}
+				</button>
+			</div>
+
+			<!-- Tengah: Pill Giliran -->
+			<div class="flex items-center gap-1.5">
+				{#if room.phase === 'DISCARD_EXCESS' && isMyTurn}
+					<div class="px-3.5 py-1 rounded-full bg-red-600/90 border border-red-300/40 text-white text-xs font-bold shadow">
+						{$t.discardTokenBadge}
+					</div>
+				{:else if isMyTurn}
+					<div class="px-3.5 sm:px-4 py-1 rounded-full bg-gradient-to-b from-[#E5C158] to-[#C2992B] text-[#141A16] text-xs font-bold shadow-[0_0_20px_rgba(229,193,88,0.35)] flex items-center gap-1.5">
+						<span>◆</span>
+						<span>{$t.yourTurn}</span>
+					</div>
+				{:else if currentTurnPlayer}
+					<div class="px-3.5 py-1 rounded-full bg-[#0E241C] border border-white/15 text-zinc-300 text-xs font-medium truncate max-w-[160px]">
+						{$t.turnOf} <strong class="text-amber-300">{currentTurnPlayer.username}</strong>
+					</div>
+				{/if}
+
+				{#if room.phase === 'FINAL_ROUND'}
+					<span class="hidden sm:inline text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold">
+						{$t.finalRound}
+					</span>
+				{/if}
+			</div>
+
+			<!-- Kanan: Bahasa, Room Code, Salin Link, Keluar -->
+			<div class="flex items-center gap-1.5 sm:gap-2">
+				<LangToggle />
+				<span class="hidden sm:inline-block text-xs px-2.5 py-1 rounded-md bg-[#0B1B15] border border-white/15 font-mono text-zinc-300">
+					{room.code}
+				</span>
+				<button
+					type="button"
+					onclick={copyRoomLink}
+					class="text-[11px] sm:text-xs px-2.5 py-1 rounded-md bg-[#0B1B15] hover:bg-white/10 border border-white/15 text-zinc-200 transition cursor-pointer"
+				>
+					{copied ? $t.copied : $t.copyLink}
+				</button>
+				<button
+					type="button"
+					onclick={() => goto('/')}
+					class="hidden sm:inline-block text-xs px-2.5 py-1 rounded-md bg-red-950/60 hover:bg-red-900/70 border border-red-500/35 text-red-200 transition cursor-pointer"
+				>
+					{$t.leave}
+				</button>
+			</div>
+		</header>
+
+		<!-- Toast Error -->
+		{#if $gameStore.error}
+			<div class="fixed top-14 left-1/2 -translate-x-1/2 z-50 rounded-lg bg-red-900/95 border border-red-400/60 px-4 py-2 text-xs font-medium text-white shadow-xl">
+				{$gameStore.error}
+			</div>
+		{/if}
+
+		<!-- Konten Tengah (Scrollable di Mobile agar Board, Pemain, & Logs bisa digulir di atas Tray Chip) -->
+		<div class="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden thin-scroll">
+			<div class="max-w-[1180px] w-full mx-auto grid grid-cols-1 lg:grid-cols-[1fr_290px] gap-4 sm:gap-6 px-3 sm:px-6 py-3 lg:h-full items-start lg:items-stretch">
+				<!-- Kolom Kiri: Nobles + 3x5 Grid Kartu -->
+				<div class="flex flex-col gap-2.5 sm:gap-3 items-center lg:items-start justify-center min-h-0">
+					<div class="w-full max-w-[560px] flex flex-col gap-2.5 sm:gap-3">
+						<!-- Baris Bangsawan (Nobles) -->
+						<div class="shrink-0 flex items-center gap-2 overflow-x-auto pb-0.5">
+							{#each room.nobles as noble (noble.id)}
+								<div
+									animate:flip={{ duration: 280 }}
+									out:fly={{ y: 20, duration: 220, easing: cubicOut }}
+									class="w-[74px] h-[72px] shrink-0 rounded-lg bg-gradient-to-br from-[#F3E6C3] via-[#DFC88E] to-[#C2A45E] border border-[#FFF4D2]/70 p-1.5 flex flex-col justify-between shadow-md select-none"
+									title={noble.name}
+								>
+									<div class="flex items-start justify-between">
+										<span class="font-display font-extrabold text-base leading-none text-[#2B2110]">
+											{noble.points}
+										</span>
+										<GemIcon gem="crown" size={16} />
+									</div>
+									<div class="flex items-center gap-1 flex-wrap">
+										{#each STANDARD_GEMS as g}
+											{@const req = noble.requirements[g] || 0}
+											{#if req > 0}
+												<div
+													class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-extrabold tabular-nums border {GEM_META[g].bg} {GEM_META[g].text} {GEM_META[g].border} shadow-sm"
+												>
+													{req}
+												</div>
+											{/if}
+										{/each}
+									</div>
+								</div>
+							{/each}
+						</div>
+
+						<!-- Grid 3x5 (Dek Tertutup ramping di mobile + 4 Kartu Terbuka lebih lega) -->
+						<div class="flex flex-col gap-2 sm:gap-2.5">
+							{#each tiers as tierInfo}
+								{@const remaining = getDeckRemaining(tierInfo.tier)}
+								{@const boardRow = getBoardRow(tierInfo.tier)}
+								<div class="grid grid-cols-[50px_repeat(4,minmax(0,1fr))] sm:grid-cols-5 gap-1.5 sm:gap-2.5">
+									<!-- Dek Tertutup berpola -->
+									<button
+										type="button"
+										data-deck-tier={tierInfo.tier}
+										disabled={!canAct || remaining === 0 || (myPlayer?.reserved_count ?? 3) >= 3}
+										onclick={() => {
+											activeSelection = {
+												kind: 'DECK',
+												tier: tierInfo.tier,
+												roman: tierInfo.roman,
+												remaining,
+												pattern: tierInfo.pattern,
+												border: tierInfo.border
+											};
+										}}
+										title={canAct && remaining > 0 ? `${$t.clickToReserveDeck} ${tierInfo.roman}` : `${$t.deckTier} ${tierInfo.roman}`}
+										class="h-full sm:aspect-[5/7] w-full rounded-xl border sm:border-2 {tierInfo.pattern} {tierInfo.border} shadow-[0_6px_16px_rgba(0,0,0,0.45)] flex flex-col items-center justify-center gap-1.5 p-1 transition select-none
+										{canAct && remaining > 0 && (myPlayer?.reserved_count ?? 3) < 3
+											? 'cursor-pointer hover:brightness-110 hover:-translate-y-0.5'
+											: 'opacity-90 cursor-default'}"
+									>
+										<span class="font-display text-lg sm:text-2xl font-extrabold text-white/95 drop-shadow">{tierInfo.roman}</span>
+										<span class="text-[10px] sm:text-[11px] font-bold tabular-nums px-1.5 sm:px-2 py-0.5 rounded-full bg-black/50 text-white/90">
+											{remaining}<span class="hidden sm:inline"> {$t.leftSuffix}</span>
+										</span>
+									</button>
+
+									<!-- 4 Kartu Terbuka -->
+									{#each [0, 1, 2, 3] as slotIdx}
+										{@const card = boardRow[slotIdx]}
+										{#if card}
+											{#key card.id}
+												<div
+													data-board-slot={`${tierInfo.tier}-${slotIdx}`}
+													in:fly={{ x: -36 * (slotIdx + 1), duration: 520, easing: cubicOut }}
+													out:scale={{ start: 0.9, duration: 220 }}
+												>
+													<CardComponent
+														{card}
+														player={myPlayer}
+														{canAct}
+														onSelect={() => {
+															activeSelection = {
+																kind: 'CARD',
+																card,
+																source: 'BOARD',
+																tier: tierInfo.tier,
+																slotIndex: slotIdx
+															};
+														}}
+													/>
+												</div>
+											{/key}
+										{:else}
+											<div class="aspect-[5/7] w-full rounded-xl border border-white/10 bg-[#081510]/40 flex items-center justify-center text-[10px] sm:text-xs text-zinc-600">
+												{$t.emptySlot}
+											</div>
+										{/if}
+									{/each}
+								</div>
+							{/each}
+						</div>
+					</div>
+				</div>
+
+				<!-- Kolom Kanan: Pemain & Moves (Desktop juga menampilkan Bank di sini) -->
+				<div class="flex flex-col gap-3 min-h-0 h-full">
+					<div class="flex-1 min-h-[200px] lg:min-h-0 flex flex-col">
+						<PlayerSidebar
+							players={room.players}
+							turnIndex={room.turn_index}
+							myPlayerID={$gameStore.myPlayerID}
+							logs={room.logs}
+						/>
+					</div>
+					<div class="hidden lg:block">
+						<TokenStack
+							bank={room.bank}
+							{canAct}
+							onConfirmTake={(tokens) => takeTokens(tokens)}
+						/>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Tray Chip & Player Sticky di Bawah (Mobile Only) -->
+		<div class="lg:hidden shrink-0 bg-[#07140F]/95 border-t border-amber-400/50 px-3 py-2.5 flex flex-col gap-2 shadow-[0_-10px_30px_rgba(0,0,0,0.6)]">
+			<TokenStack
+				bank={room.bank}
+				{canAct}
+				compact={true}
+				onConfirmTake={(tokens) => takeTokens(tokens)}
+			/>
+			<PlayerDock
+				player={myPlayer}
+				myReserved={$gameStore.myReserved}
+				{isMyTurn}
+				phase={room.phase}
+				compact={true}
+				onSelectReserved={(card, slotIndex) => {
+					activeSelection = {
+						kind: 'CARD',
+						card,
+						source: 'RESERVED',
+						tier: 0,
+						slotIndex
+					};
+				}}
+				onDiscardTokens={(tokens) => discardTokens(tokens)}
+			/>
+		</div>
+
+		<!-- Dock Bawah Terpusat (Desktop Only) -->
+		<div class="hidden lg:block">
+			<PlayerDock
+				player={myPlayer}
+				myReserved={$gameStore.myReserved}
+				{isMyTurn}
+				phase={room.phase}
+				onSelectReserved={(card, slotIndex) => {
+					activeSelection = {
+						kind: 'CARD',
+						card,
+						source: 'RESERVED',
+						tier: 0,
+						slotIndex
+					};
+				}}
+				onDiscardTokens={(tokens) => discardTokens(tokens)}
+			/>
+		</div>
+	</div>
+
+	<!-- Modal Aksi Kartu & Konfirmasi Reserve Dek Tertutup -->
+	{#if activeSelection && canAct}
+		{#if activeSelection.kind === 'CARD'}
+			<CardModal
+				card={activeSelection.card}
+				player={myPlayer}
+				isReserved={activeSelection.source === 'RESERVED'}
+				bankGold={room.bank.gold || 0}
+				onBuy={() => {
+					if (activeSelection?.kind !== 'CARD') return;
+					const fromSel =
+						activeSelection.source === 'BOARD'
+							? `[data-board-slot="${activeSelection.tier}-${activeSelection.slotIndex}"]`
+							: `[data-reserved-slot="${activeSelection.slotIndex}"]`;
+					launchFlyingCard(fromSel, '[data-target="my-deck"]', { card: activeSelection.card });
+					buyCard(activeSelection.source, activeSelection.tier, activeSelection.slotIndex);
+					activeSelection = null;
+				}}
+				onReserve={activeSelection.source === 'BOARD'
+					? () => {
+							if (activeSelection?.kind !== 'CARD') return;
+							launchFlyingCard(
+								`[data-board-slot="${activeSelection.tier}-${activeSelection.slotIndex}"]`,
+								'[data-target="my-reserved"]',
+								{ card: activeSelection.card }
+							);
+							reserveCard('BOARD', activeSelection.tier, activeSelection.slotIndex);
+							activeSelection = null;
+						}
+					: undefined}
+				onClose={() => (activeSelection = null)}
+			/>
+		{:else}
+			<CardModal
+				deck={{
+					tier: activeSelection.tier,
+					roman: activeSelection.roman,
+					remaining: activeSelection.remaining,
+					pattern: activeSelection.pattern,
+					border: activeSelection.border
+				}}
+				player={myPlayer}
+				bankGold={room.bank.gold || 0}
+				onReserve={() => {
+					if (activeSelection?.kind !== 'DECK') return;
+					launchFlyingCard(
+						`[data-deck-tier="${activeSelection.tier}"]`,
+						'[data-target="my-reserved"]',
+						{
+							deck: {
+								roman: activeSelection.roman,
+								pattern: activeSelection.pattern,
+								border: activeSelection.border
+							}
+						}
+					);
+					reserveCard('DECK', activeSelection.tier, 0);
+					activeSelection = null;
+				}}
+				onClose={() => (activeSelection = null)}
+			/>
+		{/if}
+	{/if}
+
+	<!-- Layer Animasi Kartu Terbang (Board -> Deck / Reserved) -->
+	{#if flyingGhosts.length > 0}
+		<div class="fixed inset-0 pointer-events-none z-[60] overflow-hidden">
+			{#each flyingGhosts as ghost (ghost.id)}
+				<div
+					class="fixed transition-all duration-[780ms] ease-[cubic-bezier(0.25,1,0.3,1)] will-change-transform"
+					style="
+						left: {ghost.left}px;
+						top: {ghost.top}px;
+						width: {ghost.width}px;
+						height: {ghost.height}px;
+						transform: {ghost.active
+							? `translate3d(${ghost.dx}px, ${ghost.dy}px, 0) scale(0.55)`
+							: 'translate3d(0, 0, 0) scale(1)'};
+						opacity: {ghost.active ? 0.25 : 1};
+					"
+				>
+					{#if ghost.card}
+						<CardComponent card={ghost.card} canAct={false} showAffordableDot={false} />
+					{:else if ghost.deck}
+						<div
+							class="w-full h-full rounded-xl border-2 {ghost.deck.pattern} {ghost.deck.border} shadow-2xl flex items-center justify-center"
+						>
+							<span class="font-display text-2xl font-extrabold text-white/95">{ghost.deck.roman}</span>
+						</div>
+					{/if}
+				</div>
+			{/each}
+		</div>
+	{/if}
+
+	<!-- Modal Pemenang -->
+	{#if room.phase === 'FINISHED' && winner}
+		<div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+			<div class="w-full max-w-md bg-[#0B1B15] border border-amber-400/50 rounded-2xl p-6 text-center shadow-2xl">
+				<div class="flex justify-center mb-2">
+					<GemIcon gem="crown" size={40} />
+				</div>
+				<h2 class="font-display text-2xl font-extrabold text-amber-400 mb-1">{$t.gameOverTitle}</h2>
+				<p class="text-sm text-zinc-300 mb-4">
+					{$t.winnerLabel} <strong class="text-white">{winner.username}</strong> ({winner.score} {$t.ptsLabel.toLowerCase()})
+				</p>
+
+				<div class="space-y-1.5 text-left mb-5">
+					{#each [...room.players].sort((a, b) => b.score - a.score || a.card_count - b.card_count) as p, idx}
+						<div class="flex items-center justify-between rounded-lg bg-[#07120E] px-3 py-2 text-xs">
+							<span class="font-semibold text-zinc-200">#{idx + 1} {p.username}</span>
+							<span class="tabular-nums text-zinc-400">{p.score} {$t.ptsLabel.toLowerCase()} • {p.card_count} {$t.cardsUnit}</span>
+						</div>
+					{/each}
+				</div>
+
+				<button
+					type="button"
+					onclick={() => goto('/')}
+					class="w-full rounded-lg bg-gradient-to-b from-[#E5C158] to-[#B89027] hover:brightness-110 text-[#121814] font-bold text-sm py-2.5 transition cursor-pointer"
+				>
+					{$t.backToMainLobby}
+				</button>
+			</div>
+		</div>
+	{/if}
+{/if}

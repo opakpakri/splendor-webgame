@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@layer base {
+	:root {
+		font-family: 'Inter', system-ui, -apple-system, sans-serif;
+	}
+
+	.font-display {
+		font-family: 'Cinzel', Georgia, serif;
+	}
+
+	.tabular-nums {
+		font-variant-numeric: tabular-nums;
+	}
+}
+
+/* Tekstur meja felt zamrud gelap ala tabletop mewah */
+.tabletop-surface {
+	background-color: #0b221a;
+	background-image:
+		radial-gradient(ellipse at 45% 40%, rgba(25, 78, 58, 0.55) 0%, rgba(9, 28, 22, 0.88) 65%, #061510 100%),
+		repeating-radial-gradient(circle at 0 0, rgba(255, 255, 255, 0.012) 0, rgba(255, 255, 255, 0.012) 1px, transparent 1px, transparent 3px);
+}
+
+/* Pola kotak-kotak (checkerboard) untuk bagian belakang dek tertutup */
+.deck-pattern-3 {
+	background-color: #3b4b9b;
+	background-image:
+		linear-gradient(45deg, rgba(255, 255, 255, 0.09) 25%, transparent 25%),
+		linear-gradient(-45deg, rgba(255, 255, 255, 0.09) 25%, transparent 25%),
+		linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.09) 75%),
+		linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.09) 75%);
+	background-size: 16px 16px;
+	background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.deck-pattern-2 {
+	background-color: #b47324;
+	background-image:
+		linear-gradient(45deg, rgba(255, 255, 255, 0.09) 25%, transparent 25%),
+		linear-gradient(-45deg, rgba(255, 255, 255, 0.09) 25%, transparent 25%),
+		linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.09) 75%),
+		linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.09) 75%);
+	background-size: 16px 16px;
+	background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.deck-pattern-1 {
+	background-color: #2f7351;
+	background-image:
+		linear-gradient(45deg, rgba(255, 255, 255, 0.09) 25%, transparent 25%),
+		linear-gradient(-45deg, rgba(255, 255, 255, 0.09) 25%, transparent 25%),
+		linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.09) 75%),
+		linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.09) 75%);
+	background-size: 16px 16px;
+	background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+/* Scrollbar tipis untuk action log & panel */
+.thin-scroll::-webkit-scrollbar {
+	width: 5px;
+	height: 5px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+	background: transparent;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+	background: rgba(255, 255, 255, 0.16);
+	border-radius: 9999px;
+}

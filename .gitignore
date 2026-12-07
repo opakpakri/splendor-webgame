@@ -1,0 +1,35 @@
+# Dependencies & Build Artifacts (Frontend)
+frontend/node_modules/
+frontend/.svelte-kit/
+frontend/build/
+frontend/.vite/
+
+# Compiled Binaries & Test Outputs (Backend)
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+backend/splendor
+backend/bin/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Logs & OS Files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE / Editor & Agent Local Folders
+.vscode/
+.idea/
+.agents/
+skills-lock.json
+.taste-skill/
+spesifikasi_teknis_splendor_web_game.md
