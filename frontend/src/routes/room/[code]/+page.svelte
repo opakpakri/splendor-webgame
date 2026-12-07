@@ -2,9 +2,9 @@
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import { onMount, onDestroy } from 'svelte';
-	import { fly, scale } from 'svelte/transition';
+	import { fade, fly, scale } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
-	import { cubicOut } from 'svelte/easing';
+	import { cubicOut, backOut } from 'svelte/easing';
 	import GemIcon from '$lib/components/GemIcon.svelte';
 	import LangToggle from '$lib/components/LangToggle.svelte';
 	import CardComponent from '$lib/components/Card.svelte';
@@ -170,6 +170,24 @@
 		}
 	});
 
+	let showTurnPopup = $state(false);
+	let prevIsMyTurn = false;
+	let turnPopupTimer: ReturnType<typeof setTimeout> | null = null;
+
+	$effect(() => {
+		const activeTurn = canAct;
+		if (activeTurn && !prevIsMyTurn) {
+			showTurnPopup = true;
+			if (turnPopupTimer) clearTimeout(turnPopupTimer);
+			turnPopupTimer = setTimeout(() => {
+				showTurnPopup = false;
+			}, 1900);
+		} else if (!activeTurn) {
+			showTurnPopup = false;
+		}
+		prevIsMyTurn = activeTurn;
+	});
+
 	const tiers = [
 		{ tier: 3, roman: 'III', pattern: 'deck-pattern-3', border: 'border-indigo-300/40' },
 		{ tier: 2, roman: 'II', pattern: 'deck-pattern-2', border: 'border-amber-200/40' },
@@ -189,6 +207,14 @@
 
 	const winner = $derived(room?.players.find((p) => p.id === room.winner_id));
 </script>
+
+<svelte:head>
+	<title>
+		{isMyTurn && room && room.phase !== 'LOBBY' && room.phase !== 'FINISHED'
+			? `Your Turn — Splendor (${roomCode})`
+			: `Splendor — ${roomCode}`}
+	</title>
+</svelte:head>
 
 <!-- Modal Input Username jika langsung membuka link room -->
 {#if needsUsername}
@@ -382,11 +408,11 @@
 		<!-- Konten Tengah (Scrollable di Mobile agar Board, Pemain, & Logs bisa digulir di atas Tray Chip) -->
 		<div class="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden thin-scroll">
 			<div class="max-w-[1180px] w-full mx-auto grid grid-cols-1 lg:grid-cols-[1fr_290px] gap-4 sm:gap-6 px-3 sm:px-6 py-3 lg:h-full items-start lg:items-stretch">
-				<!-- Kolom Kiri: Nobles + 3x5 Grid Kartu -->
-				<div class="flex flex-col gap-2.5 sm:gap-3 items-center lg:items-start justify-center min-h-0">
-					<div class="w-full max-w-[560px] flex flex-col gap-2.5 sm:gap-3">
-						<!-- Baris Bangsawan (Nobles) -->
-						<div class="shrink-0 flex items-center gap-2 overflow-x-auto pb-0.5">
+				<!-- Kolom Kiri: Nobles (kiri di desktop, atas di mobile) + 3x5 Grid Kartu -->
+				<div class="flex flex-col items-center lg:items-start justify-center min-h-0">
+					<div class="w-full max-w-[560px] lg:max-w-[660px] flex flex-col lg:flex-row lg:items-start gap-2.5 sm:gap-3.5">
+						<!-- Bangsawan (Nobles): Horizontal di mobile, Vertikal di kiri pada desktop -->
+						<div class="shrink-0 flex flex-row lg:flex-col items-center gap-2 overflow-x-auto lg:overflow-visible pb-0.5 lg:pb-0">
 							{#each room.nobles as noble (noble.id)}
 								<div
 									animate:flip={{ duration: 280 }}
@@ -417,7 +443,7 @@
 						</div>
 
 						<!-- Grid 3x5 (Dek Tertutup ramping di mobile + 4 Kartu Terbuka lebih lega) -->
-						<div class="flex flex-col gap-2 sm:gap-2.5">
+						<div class="flex-1 w-full flex flex-col gap-2 sm:gap-2.5">
 							{#each tiers as tierInfo}
 								{@const remaining = getDeckRemaining(tierInfo.tier)}
 								{@const boardRow = getBoardRow(tierInfo.tier)}
@@ -453,28 +479,30 @@
 									{#each [0, 1, 2, 3] as slotIdx}
 										{@const card = boardRow[slotIdx]}
 										{#if card}
-											{#key card.id}
-												<div
-													data-board-slot={`${tierInfo.tier}-${slotIdx}`}
-													in:fly={{ x: -36 * (slotIdx + 1), duration: 520, easing: cubicOut }}
-													out:scale={{ start: 0.9, duration: 220 }}
-												>
-													<CardComponent
-														{card}
-														player={myPlayer}
-														{canAct}
-														onSelect={() => {
-															activeSelection = {
-																kind: 'CARD',
-																card,
-																source: 'BOARD',
-																tier: tierInfo.tier,
-																slotIndex: slotIdx
-															};
-														}}
-													/>
-												</div>
-											{/key}
+											<div class="relative aspect-[5/7] w-full" data-board-slot={`${tierInfo.tier}-${slotIdx}`}>
+												{#key card.id}
+													<div
+														class="absolute inset-0"
+														in:fly={{ x: -36 * (slotIdx + 1), y: 0, duration: 520, easing: cubicOut }}
+														out:fade={{ duration: 140 }}
+													>
+														<CardComponent
+															{card}
+															player={myPlayer}
+															{canAct}
+															onSelect={() => {
+																activeSelection = {
+																	kind: 'CARD',
+																	card,
+																	source: 'BOARD',
+																	tier: tierInfo.tier,
+																	slotIndex: slotIdx
+																};
+															}}
+														/>
+													</div>
+												{/key}
+											</div>
 										{:else}
 											<div class="aspect-[5/7] w-full rounded-xl border border-white/10 bg-[#081510]/40 flex items-center justify-center text-[10px] sm:text-xs text-zinc-600">
 												{$t.emptySlot}
@@ -618,6 +646,28 @@
 				onClose={() => (activeSelection = null)}
 			/>
 		{/if}
+	{/if}
+
+	<!-- Popup Animasi Giliran Anda -->
+	{#if showTurnPopup}
+		<div class="fixed inset-0 pointer-events-none z-50 flex items-center justify-center p-4">
+			<div
+				in:scale={{ start: 0.78, duration: 300, easing: backOut }}
+				out:fly={{ y: -24, duration: 280, easing: cubicOut }}
+				class="bg-[#0B1E17]/95 border-2 border-amber-400/80 rounded-2xl px-7 py-4 text-center shadow-[0_0_50px_rgba(229,193,88,0.45)] backdrop-blur-xs"
+			>
+				<div class="flex items-center justify-center gap-2 mb-1">
+					<GemIcon gem="gold" size={24} />
+					<span class="font-display text-2xl sm:text-3xl font-extrabold tracking-wider text-amber-300 drop-shadow">
+						{$t.yourTurnPopupTitle}
+					</span>
+					<GemIcon gem="gold" size={24} />
+				</div>
+				<p class="text-xs sm:text-sm text-zinc-200 font-medium">
+					{$t.yourTurnPopupSub}
+				</p>
+			</div>
+		</div>
 	{/if}
 
 	<!-- Layer Animasi Kartu Terbang (Board -> Deck / Reserved) -->
