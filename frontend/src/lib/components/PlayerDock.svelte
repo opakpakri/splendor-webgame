@@ -104,6 +104,15 @@
 				<span class="ml-1 text-[11px] text-zinc-300 font-medium truncate max-w-[90px]">
 					{player?.username || ''}
 				</span>
+				{#if (player?.nobles?.length || 0) > 0}
+					<span
+						class="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold tabular-nums"
+						title={player?.nobles.map((n) => n.name).join(', ')}
+					>
+						<GemIcon gem="crown" size={10} />
+						<span>{player?.nobles.length}</span>
+					</span>
+				{/if}
 				<span class="text-[11px] font-mono tabular-nums {isMyTurn ? 'text-amber-300 font-semibold' : 'text-zinc-400'}">
 					⏱ {formatTime(myLivePlayTime)}
 				</span>
@@ -222,11 +231,22 @@
 			class="bg-[#0B1B15]/92 border rounded-2xl px-5 py-2.5 flex items-center justify-between gap-5 shadow-[0_10px_30px_rgba(0,0,0,0.55)]
 			{isMyTurn ? 'border-amber-400/60' : 'border-white/15'}"
 		>
-			<!-- Kiri: Nama & Skor -->
+			<!-- Kiri: Nama, Mahkota, & Skor -->
 			<div class="flex flex-col items-start pr-3 border-r border-white/10 min-w-[70px]">
-				<span class="text-xs font-semibold text-zinc-200 truncate max-w-[90px]">
-					{player?.username || $t.youBadge}
-				</span>
+				<div class="flex items-center gap-1.5">
+					<span class="text-xs font-semibold text-zinc-200 truncate max-w-[85px]">
+						{player?.username || $t.youBadge}
+					</span>
+					{#if (player?.nobles?.length || 0) > 0}
+						<span
+							class="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold tabular-nums"
+							title={player?.nobles.map((n) => n.name).join(', ')}
+						>
+							<GemIcon gem="crown" size={10} />
+							<span>{player?.nobles.length}</span>
+						</span>
+					{/if}
+				</div>
 				<span class="font-display text-3xl font-extrabold tabular-nums text-amber-400 leading-none my-0.5">
 					{player?.score ?? 0}
 				</span>

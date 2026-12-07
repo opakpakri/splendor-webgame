@@ -873,9 +873,17 @@
 
 				<div class="space-y-1.5 text-left mb-5">
 					{#each [...room.players].sort((a, b) => b.score - a.score || a.card_count - b.card_count) as p, idx}
-						<div class="flex items-center justify-between rounded-lg bg-[#07120E] px-3 py-2 text-xs">
-							<span class="font-semibold text-zinc-200">#{idx + 1} {p.username}</span>
-							<span class="tabular-nums text-zinc-400">
+						<div class="flex items-center justify-between rounded-lg bg-[#07120E] px-3 py-2 text-xs gap-2">
+							<div class="flex items-center gap-1.5 min-w-0">
+								<span class="font-semibold text-zinc-200 truncate">#{idx + 1} {p.username}</span>
+								{#if (p.nobles?.length || 0) > 0}
+									<span class="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold tabular-nums shrink-0">
+										<GemIcon gem="crown" size={10} />
+										<span>{p.nobles.length}</span>
+									</span>
+								{/if}
+							</div>
+							<span class="tabular-nums text-zinc-400 shrink-0">
 								{p.score} {$t.ptsLabel.toLowerCase()} • {p.card_count} {$t.cardsUnit} • ⏱ {formatDuration(p.play_time_sec || 0)}
 							</span>
 						</div>

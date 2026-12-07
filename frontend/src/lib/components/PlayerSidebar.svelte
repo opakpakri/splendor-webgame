@@ -77,6 +77,15 @@
 								Res {player.reserved_count}
 							</span>
 						{/if}
+						{#if (player.nobles?.length || 0) > 0}
+							<span
+								class="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold tabular-nums"
+								title={player.nobles.map((n) => n.name).join(', ')}
+							>
+								<GemIcon gem="crown" size={11} />
+								<span>{player.nobles.length}</span>
+							</span>
+						{/if}
 					</div>
 					<div class="flex items-center gap-2 shrink-0">
 						<span class="text-[11px] font-mono tabular-nums {isTurn ? 'text-amber-300 font-semibold' : 'text-zinc-400'}">
