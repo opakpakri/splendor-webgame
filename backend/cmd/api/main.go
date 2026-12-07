@@ -38,9 +38,10 @@ func main() {
 		}
 		var req struct {
 			TargetPoints int `json:"target_points"`
+			MaxPlayers   int `json:"max_players"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&req)
-		code := hub.CreateRoom(req.TargetPoints)
+		code := hub.CreateRoom(req.TargetPoints, req.MaxPlayers)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{
 			"room_code": code,

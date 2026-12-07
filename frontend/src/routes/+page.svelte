@@ -8,14 +8,17 @@
 
 	let username = $state('');
 	let targetPoints = $state(15);
+	let maxPlayers = $state(4);
 	let roomCodeInput = $state('');
 	let creating = $state(false);
 	let joining = $state(false);
 	let errorMsg = $state('');
 
-	const deckMultiplier = $derived(
-		targetPoints <= 15 ? 1 : Math.ceil(Math.min(50, Math.max(15, Number(targetPoints) || 15)) / 15)
-	);
+	const deckMultiplier = $derived.by(() => {
+		const p = Math.max(4, Math.min(8, Math.max(2, Number(maxPlayers) || 4)));
+		const pts = Math.min(50, Math.max(15, Number(targetPoints) || 15));
+		return Math.max(1, Math.ceil((p * pts) / 60));
+	});
 
 	onMount(() => {
 		username = getSavedUsername();
@@ -32,10 +35,11 @@
 		try {
 			saveUsername(cleanName);
 			const clampedTarget = Math.min(50, Math.max(15, Number(targetPoints) || 15));
+			const clampedPlayers = Math.min(8, Math.max(2, Number(maxPlayers) || 4));
 			const res = await fetch('/api/rooms', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ target_points: clampedTarget })
+				body: JSON.stringify({ target_points: clampedTarget, max_players: clampedPlayers })
 			});
 			if (!res.ok) throw new Error($t.errCreateRoom);
 			const data = await res.json();
@@ -147,6 +151,38 @@
 			</div>
 			<div class="mt-1.5 text-[11px] text-emerald-300/90 tabular-nums">
 				{$t.deckScaleInfo}: <strong>{deckMultiplier}×</strong> ({deckMultiplier * 90} {$t.cardsUnit})
+			</div>
+		</div>
+
+		<!-- Maksimal Pemain (Custom 2-8) -->
+		<div class="mb-5">
+			<div class="flex items-center justify-between mb-1.5">
+				<label for="max-players" class="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+					{$t.maxPlayersLabel}
+				</label>
+				<span class="text-[11px] text-zinc-500">{$t.maxPlayersHint}</span>
+			</div>
+			<div class="flex items-center gap-2">
+				{#each [2, 4, 6, 8] as preset}
+					<button
+						type="button"
+						onclick={() => (maxPlayers = preset)}
+						class="px-3 py-2 rounded-lg text-xs font-bold tabular-nums border transition cursor-pointer
+						{maxPlayers === preset
+							? 'bg-amber-400/20 border-amber-400 text-amber-300'
+							: 'bg-[#07120E] border-white/15 text-zinc-300 hover:bg-white/5'}"
+					>
+						{preset}
+					</button>
+				{/each}
+				<input
+					id="max-players"
+					type="number"
+					min={2}
+					max={8}
+					bind:value={maxPlayers}
+					class="flex-1 min-w-0 rounded-lg bg-[#07120E] border border-white/15 px-3 py-2 text-sm text-center font-bold tabular-nums text-[#F4F4F0] focus:outline-none focus:border-amber-400"
+				/>
 			</div>
 		</div>
 

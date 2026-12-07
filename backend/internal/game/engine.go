@@ -319,3 +319,56 @@ func (r *Room) DiscardTokens(sessionToken string, tokens []GemColor) error {
 	r.completeTurn(player)
 	return nil
 }
+
+// VoteTerminate memproses voting untuk mengakhiri permainan lebih awal.
+// Jika semua pemain setuju, permainan langsung selesai dan pemenang/peringkat dihitung.
+func (r *Room) VoteTerminate(sessionToken string, agree bool) error {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	r.LastUpdatedAt = time.Now().Unix()
+
+	if r.Phase != PhasePlaying && r.Phase != PhaseFinalRound && r.Phase != PhaseDiscardExcess {
+		return fmt.Errorf("voting hanya dapat dilakukan saat permainan berlangsung")
+	}
+
+	var sender *Player
+	for _, p := range r.Players {
+		if p.SessionToken == sessionToken {
+			sender = p
+			break
+		}
+	}
+	if sender == nil {
+		return fmt.Errorf("pemain tidak ditemukan")
+	}
+
+	if !agree {
+		if len(r.TerminateVotes) > 0 {
+			r.TerminateVotes = make([]string, 0)
+			r.AddLog(fmt.Sprintf("%s menolak mengakhiri permainan. Voting dibatalkan.", sender.Username))
+		}
+		return nil
+	}
+
+	for _, id := range r.TerminateVotes {
+		if id == sender.ID {
+			return nil
+		}
+	}
+	r.TerminateVotes = append(r.TerminateVotes, sender.ID)
+	r.AddLog(fmt.Sprintf("%s setuju mengakhiri permainan (%d/%d)", sender.Username, len(r.TerminateVotes), len(r.Players)))
+
+	if len(r.TerminateVotes) >= len(r.Players) {
+		r.Phase = PhaseFinished
+		r.WinnerID = DetermineWinner(r.Players)
+		r.TerminateVotes = make([]string, 0)
+		for _, p := range r.Players {
+			if p.ID == r.WinnerID {
+				r.AddLog(fmt.Sprintf("Permainan diakhiri bersama! Pemenang: %s (%d poin)", p.Username, p.Score))
+				break
+			}
+		}
+	}
+
+	return nil
+}

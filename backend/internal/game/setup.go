@@ -6,16 +6,21 @@ import (
 	"time"
 )
 
-// NewRoom membuat room baru dalam fase LOBBY dengan target poin menang (default 15).
-func NewRoom(code string, targetPoints int) *Room {
+// NewRoom membuat room baru dalam fase LOBBY dengan target poin menang (15-50) dan maks pemain (2-8).
+func NewRoom(code string, targetPoints, maxPlayers int) *Room {
 	if targetPoints < 15 || targetPoints > 50 {
 		targetPoints = 15
 	}
+	if maxPlayers < 2 || maxPlayers > 8 {
+		maxPlayers = 4
+	}
 	return &Room{
-		Code:          code,
-		Phase:         PhaseLobby,
-		TargetPoints:  targetPoints,
-		Players:       make([]*Player, 0, 4),
+		Code:           code,
+		Phase:          PhaseLobby,
+		TargetPoints:   targetPoints,
+		MaxPlayers:     maxPlayers,
+		TerminateVotes: make([]string, 0),
+		Players:        make([]*Player, 0, maxPlayers),
 		Bank:          NewGemSet(),
 		Nobles:        make([]Noble, 0),
 		BoardTier1:    make([]*Card, 4),
@@ -60,12 +65,48 @@ func dealFour(deck *[]Card) []*Card {
 	return board
 }
 
-// DeckMultiplier menentukan kelipatan dek berdasarkan target poin (15 -> 1x, 16-30 -> 2x, 31-45 -> 3x, 46-50 -> 4x).
-func DeckMultiplier(targetPoints int) int {
-	if targetPoints <= 15 {
+// DeckMultiplier menentukan kelipatan dek berdasarkan jumlah pemain dan target poin.
+func DeckMultiplier(playerCount, targetPoints int) int {
+	if playerCount < 4 {
+		playerCount = 4
+	}
+	if targetPoints < 15 {
+		targetPoints = 15
+	}
+	// ceil((playerCount / 4) * (targetPoints / 15))
+	num := playerCount * targetPoints
+	den := 60
+	mult := (num + den - 1) / den
+	if mult < 1 {
 		return 1
 	}
-	return (targetPoints + 14) / 15
+	return mult
+}
+
+func buildScaledNobles(base []Noble, needed int) []Noble {
+	if needed <= len(base) {
+		out := make([]Noble, len(base))
+		copy(out, base)
+		return shuffleNobles(out)[:needed]
+	}
+	out := make([]Noble, 0, needed)
+	copyIdx := 1
+	for len(out) < needed {
+		batch := make([]Noble, len(base))
+		copy(batch, base)
+		shuffleNobles(batch)
+		for _, n := range batch {
+			if copyIdx > 1 {
+				n.ID = fmt.Sprintf("%s_x%d", n.ID, copyIdx)
+			}
+			out = append(out, n)
+			if len(out) == needed {
+				break
+			}
+		}
+		copyIdx++
+	}
+	return out
 }
 
 func buildScaledDeck(base []Card, multiplier int) []Card {
@@ -110,15 +151,20 @@ func (r *Room) StartGame(senderSessionToken string) error {
 		return fmt.Errorf("minimal 2 pemain untuk memulai")
 	}
 
-	// Setup bank tokens berdasarkan jumlah pemain
+	// Setup bank tokens berdasarkan jumlah pemain (skala otomatis untuk 5-8 pemain)
+	nPlayers := len(r.Players)
 	tokenCount := 7
-	switch len(r.Players) {
-	case 2:
+	goldCount := 5
+	switch {
+	case nPlayers <= 2:
 		tokenCount = 4
-	case 3:
+	case nPlayers == 3:
 		tokenCount = 5
-	case 4:
+	case nPlayers == 4:
 		tokenCount = 7
+	default:
+		tokenCount = 7 + (nPlayers-4)*2
+		goldCount = nPlayers + 1
 	}
 	r.Bank = GemSet{
 		Diamond:  tokenCount,
@@ -126,18 +172,14 @@ func (r *Room) StartGame(senderSessionToken string) error {
 		Emerald:  tokenCount,
 		Ruby:     tokenCount,
 		Onyx:     tokenCount,
-		Gold:     5,
+		Gold:     goldCount,
 	}
 
-	multiplier := DeckMultiplier(r.TargetPoints)
+	multiplier := DeckMultiplier(nPlayers, r.TargetPoints)
 
-	// Setup Nobles (jumlah pemain + kelipatan dek, maksimal 10 bangsawan unik)
-	allNobles := shuffleNobles(GetAllNobles())
-	nobleCount := len(r.Players) + multiplier
-	if nobleCount > len(allNobles) {
-		nobleCount = len(allNobles)
-	}
-	r.Nobles = allNobles[:nobleCount]
+	// Setup Nobles (jumlah pemain + kelipatan dek)
+	nobleCount := nPlayers + multiplier
+	r.Nobles = buildScaledNobles(GetAllNobles(), nobleCount)
 
 	// Setup Decks & Board (skala otomatis sesuai target poin)
 	r.DeckTier1 = buildScaledDeck(GetAllTier1Cards(), multiplier)
@@ -167,6 +209,7 @@ func (r *Room) StartGame(senderSessionToken string) error {
 	r.Phase = PhasePlaying
 	r.WinnerID = ""
 	r.WasFinalRound = false
+	r.TerminateVotes = make([]string, 0)
 	r.LastUpdatedAt = time.Now().Unix()
 	if multiplier > 1 {
 		r.AddLog(fmt.Sprintf("Dek diperbesar %dx (%d kartu, %d bangsawan) untuk target %d poin.", multiplier, 90*multiplier, nobleCount, r.TargetPoints))

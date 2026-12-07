@@ -45,6 +45,8 @@ const translations = {
 		playerNamePlaceholder: 'Contoh: Opak',
 		targetPointsLabel: 'Target Poin Menang',
 		targetPointsHint: '15 – 50 poin (standar 15)',
+		maxPlayersLabel: 'Maksimal Pemain',
+		maxPlayersHint: '2 – 8 pemain (standar 4)',
 		deckScaleInfo: 'Stok dek otomatis',
 		targetBadge: 'Target',
 		createRoom: 'Buat Room Baru',
@@ -119,7 +121,12 @@ const translations = {
 		gameOverTitle: 'Permainan Selesai!',
 		winnerLabel: 'Pemenang:',
 		cardsUnit: 'kartu',
-		backToMainLobby: 'Kembali ke Lobby Utama'
+		backToMainLobby: 'Kembali ke Lobby Utama',
+		endGameBtn: 'Akhiri',
+		voteTerminateTitle: 'Voting Akhiri Permainan',
+		agreeEnd: 'Setuju Akhiri',
+		rejectEnd: 'Tolak',
+		waitingVotes: 'Menunggu pemain lain...'
 	},
 	en: {
 		gems: {
@@ -135,6 +142,8 @@ const translations = {
 		playerNamePlaceholder: 'e.g. Alex',
 		targetPointsLabel: 'Target Win Points',
 		targetPointsHint: '15 – 50 points (standard 15)',
+		maxPlayersLabel: 'Max Players',
+		maxPlayersHint: '2 – 8 players (standard 4)',
 		deckScaleInfo: 'Auto deck scaling',
 		targetBadge: 'Target',
 		createRoom: 'Create New Room',
@@ -209,7 +218,12 @@ const translations = {
 		gameOverTitle: 'Game Over!',
 		winnerLabel: 'Winner:',
 		cardsUnit: 'cards',
-		backToMainLobby: 'Back to Main Lobby'
+		backToMainLobby: 'Back to Main Lobby',
+		endGameBtn: 'End',
+		voteTerminateTitle: 'Vote to End Game',
+		agreeEnd: 'Agree to End',
+		rejectEnd: 'Reject',
+		waitingVotes: 'Waiting for other players...'
 	}
 } as const;
 

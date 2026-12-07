@@ -88,11 +88,13 @@ const (
 )
 
 type Room struct {
-	Mu            sync.RWMutex `json:"-"`
-	Code          string       `json:"code"`
-	Phase         RoomPhase    `json:"phase"`
-	TargetPoints  int          `json:"target_points"`
-	Players       []*Player    `json:"players"`
+	Mu             sync.RWMutex `json:"-"`
+	Code           string       `json:"code"`
+	Phase          RoomPhase    `json:"phase"`
+	TargetPoints   int          `json:"target_points"`
+	MaxPlayers     int          `json:"max_players"`
+	TerminateVotes []string     `json:"terminate_votes"`
+	Players        []*Player    `json:"players"`
 	TurnIndex     int          `json:"turn_index"`
 	Bank          GemSet       `json:"bank"`
 	Nobles        []Noble      `json:"nobles"`

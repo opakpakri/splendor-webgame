@@ -175,6 +175,13 @@ func (c *Client) handleMessage(env InboundMessage) {
 			return
 		}
 		actionErr = rs.Room.DiscardTokens(c.sessionToken, p.Tokens)
+	case "VOTE_TERMINATE":
+		var p VoteTerminatePayload
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			c.SendError("Payload VOTE_TERMINATE tidak valid")
+			return
+		}
+		actionErr = rs.Room.VoteTerminate(c.sessionToken, p.Agree)
 	default:
 		c.SendError("Tipe aksi tidak dikenal: " + env.Type)
 		return

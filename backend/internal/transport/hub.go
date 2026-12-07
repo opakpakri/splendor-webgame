@@ -49,7 +49,7 @@ func generateRoomCode() string {
 }
 
 // CreateRoom membuat room baru dengan kode unik 6 karakter (format XXX-XXX).
-func (h *Hub) CreateRoom(targetPoints int) string {
+func (h *Hub) CreateRoom(targetPoints, maxPlayers int) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -62,7 +62,7 @@ func (h *Hub) CreateRoom(targetPoints int) string {
 	}
 
 	h.rooms[code] = &RoomSession{
-		Room:    game.NewRoom(code, targetPoints),
+		Room:    game.NewRoom(code, targetPoints, maxPlayers),
 		Clients: make(map[*Client]bool),
 	}
 	return code
@@ -107,9 +107,9 @@ func (h *Hub) JoinOrReconnect(rs *RoomSession, client *Client, username, session
 			rs.Room.Mu.Unlock()
 			return fmt.Errorf("permainan sudah dimulai, tidak dapat bergabung")
 		}
-		if len(rs.Room.Players) >= 4 {
+		if len(rs.Room.Players) >= rs.Room.MaxPlayers {
 			rs.Room.Mu.Unlock()
-			return fmt.Errorf("room sudah penuh (maksimal 4 pemain)")
+			return fmt.Errorf("room sudah penuh (maksimal %d pemain)", rs.Room.MaxPlayers)
 		}
 		player = &game.Player{
 			SessionToken: sessionToken,

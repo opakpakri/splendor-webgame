@@ -4,7 +4,7 @@ import "testing"
 
 func setupTestRoom(t *testing.T, playerCount int) (*Room, []string) {
 	t.Helper()
-	r := NewRoom("TST-123", 15)
+	r := NewRoom("TST-123", 15, 4)
 	tokens := make([]string, playerCount)
 	for i := 0; i < playerCount; i++ {
 		tok := "sess-" + string(rune('a'+i))
@@ -119,7 +119,7 @@ func TestReserveAndBuyWithGold(t *testing.T) {
 }
 
 func TestScaledDeckForHighTargetPoints(t *testing.T) {
-	r := NewRoom("TST-50P", 50)
+	r := NewRoom("TST-50P", 50, 4)
 	for i := 0; i < 4; i++ {
 		r.Players = append(r.Players, &Player{
 			SessionToken: "s" + string(rune('1'+i)),
@@ -142,5 +142,57 @@ func TestScaledDeckForHighTargetPoints(t *testing.T) {
 	// 4 players + 4x multiplier = 8 nobles
 	if len(r.Nobles) != 8 {
 		t.Fatalf("expected 8 nobles for 4 players at 50 pts, got %d", len(r.Nobles))
+	}
+}
+
+func TestSixPlayersScalingAndTerminateVote(t *testing.T) {
+	r := NewRoom("TST-6P", 15, 6)
+	for i := 0; i < 6; i++ {
+		r.Players = append(r.Players, &Player{
+			SessionToken: "s" + string(rune('1'+i)),
+			ID:           "p" + string(rune('1'+i)),
+			Username:     "P" + string(rune('1'+i)),
+			IsHost:       i == 0,
+			Connected:    true,
+			Tokens:       NewGemSet(),
+			Bonuses:      NewGemSet(),
+		})
+	}
+	if err := r.StartGame("s1"); err != nil {
+		t.Fatalf("StartGame 6p failed: %v", err)
+	}
+	// 6 players -> 7 + (6-4)*2 = 11 tokens per gem, 7 gold
+	if r.Bank[Diamond] != 11 || r.Bank[Gold] != 7 {
+		t.Fatalf("unexpected 6p bank: %+v", r.Bank)
+	}
+	// 6 players, 15 pts -> ceil(6*15/60) = 2x deck (180 total - 12 board = 168 remaining)
+	rem := len(r.DeckTier1) + len(r.DeckTier2) + len(r.DeckTier3)
+	if rem != 168 {
+		t.Fatalf("expected 168 remaining cards for 6p at 15 pts, got %d", rem)
+	}
+
+	// Vote terminate: p1 votes yes, p2 rejects -> cleared
+	if err := r.VoteTerminate("s1", true); err != nil {
+		t.Fatalf("VoteTerminate failed: %v", err)
+	}
+	if len(r.TerminateVotes) != 1 {
+		t.Fatalf("expected 1 vote, got %d", len(r.TerminateVotes))
+	}
+	if err := r.VoteTerminate("s2", false); err != nil {
+		t.Fatalf("VoteTerminate reject failed: %v", err)
+	}
+	if len(r.TerminateVotes) != 0 || r.Phase != PhasePlaying {
+		t.Fatalf("expected votes cleared and still playing")
+	}
+
+	// All 6 vote yes -> PhaseFinished
+	r.Players[2].Score = 9
+	for i := 0; i < 6; i++ {
+		if err := r.VoteTerminate("s"+string(rune('1'+i)), true); err != nil {
+			t.Fatalf("VoteTerminate %d failed: %v", i, err)
+		}
+	}
+	if r.Phase != PhaseFinished || r.WinnerID != r.Players[2].ID {
+		t.Fatalf("expected PhaseFinished with winner %s, got phase=%s winner=%s", r.Players[2].ID, r.Phase, r.WinnerID)
 	}
 }

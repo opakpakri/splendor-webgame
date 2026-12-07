@@ -36,6 +36,10 @@ type DiscardTokensPayload struct {
 	Tokens []game.GemColor `json:"tokens"`
 }
 
+type VoteTerminatePayload struct {
+	Agree bool `json:"agree"`
+}
+
 type OutboundState struct {
 	Type       string      `json:"type"` // "STATE_SYNC"
 	Room       *game.Room  `json:"room"`

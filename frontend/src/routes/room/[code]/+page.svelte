@@ -24,6 +24,7 @@
 		reserveCard,
 		buyCard,
 		discardTokens,
+		voteTerminate,
 		getSavedUsername,
 		saveUsername,
 		STANDARD_GEMS,
@@ -215,6 +216,11 @@
 	}
 
 	const winner = $derived(room?.players.find((p) => p.id === room.winner_id));
+	const terminateVotes = $derived(room?.terminate_votes || []);
+	const hasVotedTerminate = $derived(terminateVotes.includes($gameStore.myPlayerID));
+	const isVoteActive = $derived(
+		Boolean(room && room.phase !== 'LOBBY' && room.phase !== 'FINISHED' && terminateVotes.length > 0)
+	);
 </script>
 
 <svelte:head>
@@ -301,7 +307,7 @@
 
 			<div class="mb-5">
 				<div class="flex items-center justify-between text-xs text-zinc-400 mb-2">
-					<span class="uppercase tracking-wider font-semibold">{$t.playersLabel} ({room.players.length}/4)</span>
+					<span class="uppercase tracking-wider font-semibold">{$t.playersLabel} ({room.players.length}/{room.max_players || 4})</span>
 					<span>{$t.minPlayers}</span>
 				</div>
 				<div class="space-y-2">
@@ -428,6 +434,16 @@
 					<span class="hidden sm:inline">{copied ? $t.copied : $t.copyLink}</span>
 					<span class="sm:hidden">{copied ? 'OK' : 'Link'}</span>
 				</button>
+				{#if room.phase !== 'FINISHED'}
+					<button
+						type="button"
+						onclick={() => voteTerminate(true)}
+						title={$t.voteTerminateTitle}
+						class="text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 rounded-md bg-amber-950/60 hover:bg-amber-900/70 border border-amber-500/35 text-amber-200 transition whitespace-nowrap cursor-pointer"
+					>
+						{$t.endGameBtn}
+					</button>
+				{/if}
 				<button
 					type="button"
 					onclick={() => goto('/')}
@@ -691,6 +707,64 @@
 				onClose={() => (activeSelection = null)}
 			/>
 		{/if}
+	{/if}
+
+	<!-- Popup Voting Akhiri Permainan (Terpusat) -->
+	{#if isVoteActive}
+		<div
+			transition:fade={{ duration: 150 }}
+			class="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+		>
+			<div
+				transition:scale={{ start: 0.92, duration: 200, easing: backOut }}
+				class="w-full max-w-sm bg-[#0E221A] border border-amber-400/50 rounded-2xl p-5 shadow-[0_24px_60px_rgba(0,0,0,0.75)] text-center"
+			>
+				<h3 class="font-display text-lg font-extrabold text-amber-300 mb-1">
+					{$t.voteTerminateTitle}
+				</h3>
+				<p class="text-xs text-zinc-300 mb-4 tabular-nums">
+					{terminateVotes.length} / {room.players.length} {$t.agreeEnd}
+				</p>
+
+				<!-- Status tiap pemain -->
+				<div class="flex flex-wrap items-center justify-center gap-1.5 mb-5">
+					{#each room.players as p}
+						{@const agreed = terminateVotes.includes(p.id)}
+						<span
+							class="px-2.5 py-1 rounded-full text-[11px] font-semibold border
+							{agreed
+								? 'bg-emerald-600/25 border-emerald-400/60 text-emerald-200'
+								: 'bg-[#07120E] border-white/15 text-zinc-400'}"
+						>
+							{agreed ? '✓' : '…'} {p.username}
+						</span>
+					{/each}
+				</div>
+
+				<div class="flex flex-col gap-2">
+					{#if !hasVotedTerminate}
+						<button
+							type="button"
+							onclick={() => voteTerminate(true)}
+							class="w-full rounded-lg py-2.5 px-4 bg-gradient-to-b from-[#E5C158] to-[#B89027] hover:brightness-110 text-[#121814] font-bold text-xs transition shadow cursor-pointer"
+						>
+							{$t.agreeEnd}
+						</button>
+					{:else}
+						<div class="text-xs text-amber-300/90 py-1 font-medium">
+							{$t.waitingVotes}
+						</div>
+					{/if}
+					<button
+						type="button"
+						onclick={() => voteTerminate(false)}
+						class="w-full rounded-lg py-2 px-4 bg-red-950/60 hover:bg-red-900/70 border border-red-500/40 text-red-200 font-semibold text-xs transition cursor-pointer"
+					>
+						{$t.rejectEnd}
+					</button>
+				</div>
+			</div>
+		</div>
 	{/if}
 
 	<!-- Popup Animasi Giliran Anda -->

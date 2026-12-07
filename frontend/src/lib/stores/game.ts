@@ -40,6 +40,8 @@ export interface Room {
 	code: string;
 	phase: RoomPhase;
 	target_points: number;
+	max_players: number;
+	terminate_votes: string[];
 	players: Player[];
 	turn_index: number;
 	bank: GemSet;
@@ -247,6 +249,10 @@ export function buyCard(source: 'BOARD' | 'RESERVED', tier: number, slotIndex: n
 
 export function discardTokens(tokens: GemColor[]) {
 	sendRaw('DISCARD_TOKENS', { tokens });
+}
+
+export function voteTerminate(agree: boolean) {
+	sendRaw('VOTE_TERMINATE', { agree });
 }
 
 export function totalTokens(tokens: Partial<Record<GemColor, number>>): number {
