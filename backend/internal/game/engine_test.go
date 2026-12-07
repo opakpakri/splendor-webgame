@@ -117,3 +117,30 @@ func TestReserveAndBuyWithGold(t *testing.T) {
 		t.Fatalf("expected card count 1 and bonus on %s", res.Discount)
 	}
 }
+
+func TestScaledDeckForHighTargetPoints(t *testing.T) {
+	r := NewRoom("TST-50P", 50)
+	for i := 0; i < 4; i++ {
+		r.Players = append(r.Players, &Player{
+			SessionToken: "s" + string(rune('1'+i)),
+			ID:           "p" + string(rune('1'+i)),
+			Username:     "P" + string(rune('1'+i)),
+			IsHost:       i == 0,
+			Connected:    true,
+			Tokens:       NewGemSet(),
+			Bonuses:      NewGemSet(),
+		})
+	}
+	if err := r.StartGame("s1"); err != nil {
+		t.Fatalf("StartGame failed: %v", err)
+	}
+	// 50 pts -> 4x deck (360 total cards, minus 12 dealt on board = 348 remaining in decks)
+	remaining := len(r.DeckTier1) + len(r.DeckTier2) + len(r.DeckTier3)
+	if remaining != 348 {
+		t.Fatalf("expected 348 cards remaining in decks for 50 pts (4x), got %d", remaining)
+	}
+	// 4 players + 4x multiplier = 8 nobles
+	if len(r.Nobles) != 8 {
+		t.Fatalf("expected 8 nobles for 4 players at 50 pts, got %d", len(r.Nobles))
+	}
+}

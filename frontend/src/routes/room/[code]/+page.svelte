@@ -269,24 +269,24 @@
 {:else if room.phase === 'LOBBY'}
 	<main class="min-h-screen tabletop-surface flex items-center justify-center p-4">
 		<div class="w-full max-w-lg bg-[#0B1B15]/92 border border-amber-400/25 rounded-2xl p-6 shadow-2xl">
-			<div class="flex items-center justify-between border-b border-white/10 pb-4 mb-5">
+			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4 mb-5">
 				<div>
-					<div class="text-xs uppercase tracking-wider text-zinc-400">{$t.roomCodeLabel}</div>
-					<div class="flex items-center gap-2.5">
-						<span class="font-display text-2xl font-extrabold tracking-widest text-amber-400">
+					<div class="text-xs uppercase tracking-wider text-zinc-400 mb-0.5">{$t.roomCodeLabel}</div>
+					<div class="flex flex-wrap items-center gap-2">
+						<span class="font-display text-2xl font-extrabold tracking-widest text-amber-400 whitespace-nowrap">
 							{room.code}
 						</span>
-						<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 tabular-nums">
+						<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 tabular-nums whitespace-nowrap">
 							{$t.targetBadge}: {room.target_points || 15} {$t.ptsLabel}
 						</span>
 					</div>
 				</div>
-				<div class="flex items-center gap-2">
+				<div class="flex items-center justify-between sm:justify-end gap-2">
 					<LangToggle />
 					<button
 						type="button"
 						onclick={copyRoomLink}
-						class="rounded-lg bg-[#07120E] hover:bg-white/10 border border-white/15 px-3 py-2 text-xs font-semibold text-zinc-200 transition cursor-pointer"
+						class="rounded-lg bg-[#07120E] hover:bg-white/10 border border-white/15 px-3 py-1.5 text-xs font-semibold text-zinc-200 transition whitespace-nowrap cursor-pointer"
 					>
 						{copied ? $t.linkCopied : $t.copyLink}
 					</button>
@@ -351,10 +351,10 @@
 	<!-- PAPAN PERMAINAN UTAMA (h-dvh agar di mobile header atas & tray chip bawah selalu pas tanpa scroll halaman) -->
 	<div class="h-dvh w-full overflow-hidden tabletop-surface flex flex-col">
 		<!-- Top Bar -->
-		<header class="h-11 sm:h-12 shrink-0 bg-[#081510]/90 border-b border-white/10 px-2.5 sm:px-5 flex items-center justify-between gap-1.5">
-			<!-- Kiri: Logo + Keluar di mobile -->
+		<header class="h-11 sm:h-12 shrink-0 bg-[#081510]/90 border-b border-white/10 px-2 sm:px-5 flex items-center justify-between gap-1.5">
+			<!-- Kiri: Logo (desktop) / Keluar (mobile) -->
 			<div class="flex items-center gap-1.5 shrink-0">
-				<GemIcon gem="diamond" size={16} />
+				<GemIcon gem="diamond" size={16} class="hidden sm:inline-block" />
 				<span class="hidden sm:inline font-display font-bold tracking-[0.16em] text-amber-300 text-base">SPLENDOR</span>
 				<button
 					type="button"
@@ -377,7 +377,7 @@
 						<span>{$t.yourTurn}</span>
 					</div>
 				{:else if currentTurnPlayer}
-					<div class="px-2.5 sm:px-3.5 py-1 rounded-full bg-[#0E241C] border border-white/15 text-zinc-300 text-[11px] sm:text-xs font-medium truncate max-w-[130px] sm:max-w-[180px]">
+					<div class="px-2.5 sm:px-3.5 py-1 rounded-full bg-[#0E241C] border border-white/15 text-zinc-300 text-[11px] sm:text-xs font-medium truncate max-w-[120px] sm:max-w-[180px]">
 						{$t.turnOf} <strong class="text-amber-300">{currentTurnPlayer.username}</strong>
 					</div>
 				{/if}
@@ -418,9 +418,15 @@
 				<button
 					type="button"
 					onclick={copyRoomLink}
-					class="text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 rounded-md bg-[#0B1B15] hover:bg-white/10 border border-white/15 text-zinc-200 transition whitespace-nowrap cursor-pointer"
+					title={$t.copyLink}
+					class="text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 rounded-md bg-[#0B1B15] hover:bg-white/10 border border-white/15 text-zinc-200 transition whitespace-nowrap cursor-pointer flex items-center gap-1"
 				>
-					{copied ? $t.copied : $t.copyLink}
+					<svg class="w-3 h-3 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+						<rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+						<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+					</svg>
+					<span class="hidden sm:inline">{copied ? $t.copied : $t.copyLink}</span>
+					<span class="sm:hidden">{copied ? 'OK' : 'Link'}</span>
 				</button>
 				<button
 					type="button"
@@ -444,9 +450,12 @@
 			<div class="max-w-[1180px] w-full mx-auto grid grid-cols-1 lg:grid-cols-[1fr_290px] gap-4 sm:gap-6 px-3 sm:px-6 py-3 lg:h-full items-start lg:items-stretch">
 				<!-- Kolom Kiri: Nobles (kiri di desktop, atas di mobile) + 3x5 Grid Kartu -->
 				<div class="flex flex-col items-center lg:items-start justify-center min-h-0">
-					<div class="w-full max-w-[560px] lg:max-w-[660px] flex flex-col lg:flex-row lg:items-start gap-2.5 sm:gap-3.5">
-						<!-- Bangsawan (Nobles): Horizontal di mobile, Vertikal di kiri pada desktop -->
-						<div class="shrink-0 flex flex-row lg:flex-col items-center gap-2 overflow-x-auto lg:overflow-visible pb-0.5 lg:pb-0">
+					<div class="w-full max-w-[560px] lg:max-w-[740px] flex flex-col lg:flex-row lg:items-start gap-2.5 sm:gap-3.5">
+						<!-- Bangsawan (Nobles): Horizontal di mobile, Vertikal di kiri pada desktop (2 kolom jika > 5) -->
+						<div
+							class="shrink-0 flex flex-row lg:flex-col items-center gap-2 overflow-x-auto lg:overflow-visible pb-0.5 lg:pb-0
+							{room.nobles.length > 5 ? 'lg:grid lg:grid-cols-2' : ''}"
+						>
 							{#each room.nobles as noble (noble.id)}
 								<div
 									animate:flip={{ duration: 280 }}

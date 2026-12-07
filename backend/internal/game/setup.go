@@ -60,7 +60,34 @@ func dealFour(deck *[]Card) []*Card {
 	return board
 }
 
-// StartGame menginisialisasi papan permainan sesuai jumlah pemain (2-4).
+// DeckMultiplier menentukan kelipatan dek berdasarkan target poin (15 -> 1x, 16-30 -> 2x, 31-45 -> 3x, 46-50 -> 4x).
+func DeckMultiplier(targetPoints int) int {
+	if targetPoints <= 15 {
+		return 1
+	}
+	return (targetPoints + 14) / 15
+}
+
+func buildScaledDeck(base []Card, multiplier int) []Card {
+	if multiplier <= 1 {
+		out := make([]Card, len(base))
+		copy(out, base)
+		return shuffleCards(out)
+	}
+	out := make([]Card, 0, len(base)*multiplier)
+	for m := 1; m <= multiplier; m++ {
+		for _, c := range base {
+			cloned := c
+			if m > 1 {
+				cloned.ID = fmt.Sprintf("%s_x%d", c.ID, m)
+			}
+			out = append(out, cloned)
+		}
+	}
+	return shuffleCards(out)
+}
+
+// StartGame menginisialisasi papan permainan sesuai jumlah pemain (2-4) dan target poin.
 func (r *Room) StartGame(senderSessionToken string) error {
 	r.Mu.Lock()
 	defer r.Mu.Unlock()
@@ -102,14 +129,20 @@ func (r *Room) StartGame(senderSessionToken string) error {
 		Gold:     5,
 	}
 
-	// Setup Nobles (jumlah pemain + 1)
-	allNobles := shuffleNobles(GetAllNobles())
-	r.Nobles = allNobles[:len(r.Players)+1]
+	multiplier := DeckMultiplier(r.TargetPoints)
 
-	// Setup Decks & Board
-	r.DeckTier1 = shuffleCards(GetAllTier1Cards())
-	r.DeckTier2 = shuffleCards(GetAllTier2Cards())
-	r.DeckTier3 = shuffleCards(GetAllTier3Cards())
+	// Setup Nobles (jumlah pemain + kelipatan dek, maksimal 10 bangsawan unik)
+	allNobles := shuffleNobles(GetAllNobles())
+	nobleCount := len(r.Players) + multiplier
+	if nobleCount > len(allNobles) {
+		nobleCount = len(allNobles)
+	}
+	r.Nobles = allNobles[:nobleCount]
+
+	// Setup Decks & Board (skala otomatis sesuai target poin)
+	r.DeckTier1 = buildScaledDeck(GetAllTier1Cards(), multiplier)
+	r.DeckTier2 = buildScaledDeck(GetAllTier2Cards(), multiplier)
+	r.DeckTier3 = buildScaledDeck(GetAllTier3Cards(), multiplier)
 
 	r.BoardTier1 = dealFour(&r.DeckTier1)
 	r.BoardTier2 = dealFour(&r.DeckTier2)
@@ -135,6 +168,9 @@ func (r *Room) StartGame(senderSessionToken string) error {
 	r.WinnerID = ""
 	r.WasFinalRound = false
 	r.LastUpdatedAt = time.Now().Unix()
+	if multiplier > 1 {
+		r.AddLog(fmt.Sprintf("Dek diperbesar %dx (%d kartu, %d bangsawan) untuk target %d poin.", multiplier, 90*multiplier, nobleCount, r.TargetPoints))
+	}
 	r.AddLog(fmt.Sprintf("Permainan dimulai! Giliran pertama: %s", r.Players[0].Username))
 
 	return nil

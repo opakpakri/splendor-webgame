@@ -13,6 +13,10 @@
 	let joining = $state(false);
 	let errorMsg = $state('');
 
+	const deckMultiplier = $derived(
+		targetPoints <= 15 ? 1 : Math.ceil(Math.min(50, Math.max(15, Number(targetPoints) || 15)) / 15)
+	);
+
 	onMount(() => {
 		username = getSavedUsername();
 	});
@@ -141,6 +145,9 @@
 					class="flex-1 min-w-0 rounded-lg bg-[#07120E] border border-white/15 px-3 py-2 text-sm text-center font-bold tabular-nums text-[#F4F4F0] focus:outline-none focus:border-amber-400"
 				/>
 			</div>
+			<div class="mt-1.5 text-[11px] text-emerald-300/90 tabular-nums">
+				{$t.deckScaleInfo}: <strong>{deckMultiplier}×</strong> ({deckMultiplier * 90} {$t.cardsUnit})
+			</div>
 		</div>
 
 		<!-- Buat Room Baru -->
@@ -160,17 +167,17 @@
 		</div>
 
 		<!-- Gabung Room -->
-		<form onsubmit={handleJoinRoom} class="flex gap-2">
+		<form onsubmit={handleJoinRoom} class="flex items-center gap-2">
 			<input
 				type="text"
 				bind:value={roomCodeInput}
 				placeholder={$t.roomCodePlaceholder}
-				class="flex-1 rounded-lg bg-[#07120E] border border-white/15 px-3.5 py-2 text-sm uppercase tracking-wider text-[#F4F4F0] placeholder-zinc-500 focus:outline-none focus:border-amber-400"
+				class="flex-1 min-w-0 rounded-lg bg-[#07120E] border border-white/15 px-3 py-2 text-sm uppercase tracking-wider text-[#F4F4F0] placeholder-zinc-500 focus:outline-none focus:border-amber-400"
 			/>
 			<button
 				type="submit"
 				disabled={joining}
-				class="rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-semibold text-sm px-4 py-2 transition cursor-pointer"
+				class="shrink-0 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-semibold text-sm px-4 py-2 transition cursor-pointer"
 			>
 				{joining ? '...' : $t.join}
 			</button>
