@@ -889,7 +889,7 @@
 
 				<div class="space-y-1.5 text-left mb-5">
 					{#each [...room.players].sort((a, b) => b.score - a.score || a.card_count - b.card_count) as p, idx}
-						<div class="flex items-center justify-between rounded-lg bg-[#07120E] px-3 py-2 text-xs gap-2">
+						<div class="flex items-center justify-between rounded-lg bg-[#07120E] px-3 py-2 text-xs gap-3">
 							<div class="flex items-center gap-1.5 min-w-0">
 								<span class="font-semibold text-zinc-200 truncate">#{idx + 1} {p.username}</span>
 								{#if (p.nobles?.length || 0) > 0}
@@ -899,9 +899,14 @@
 									</span>
 								{/if}
 							</div>
-							<span class="tabular-nums text-zinc-400 shrink-0">
-								{p.score} {$t.ptsLabel.toLowerCase()} • {p.card_count} {$t.cardsUnit} • ⏱ {formatDuration(p.play_time_sec || 0)}
-							</span>
+							<div class="flex flex-col items-end tabular-nums shrink-0 leading-tight">
+								<span class="font-semibold text-zinc-200">
+									{p.score} {$t.ptsLabel.toLowerCase()} • {p.card_count} {$t.cardsUnit}
+								</span>
+								<span class="text-[11px] font-mono text-emerald-300/85 mt-0.5">
+									⏱ {formatDuration(p.play_time_sec || 0)}
+								</span>
+							</div>
 						</div>
 					{/each}
 				</div>
