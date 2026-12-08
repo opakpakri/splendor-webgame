@@ -69,12 +69,22 @@ type ChatMessage struct {
 	SentAt   int64  `json:"sent_at"`
 }
 
+type BotDifficulty string
+
+const (
+	BotEasy   BotDifficulty = "easy"
+	BotNormal BotDifficulty = "normal"
+	BotHard   BotDifficulty = "hard"
+)
+
 type Player struct {
-	SessionToken string  `json:"-"`              // Tidak pernah di-broadcast ke pemain lain
-	ID           string  `json:"id"`
-	Username     string  `json:"username"`
-	IsHost       bool    `json:"is_host"`
-	Connected    bool    `json:"connected"`
+	SessionToken  string        `json:"-"`              // Tidak pernah di-broadcast ke pemain lain
+	ID            string        `json:"id"`
+	Username      string        `json:"username"`
+	IsHost        bool          `json:"is_host"`
+	IsBot         bool          `json:"is_bot"`
+	BotDifficulty BotDifficulty `json:"bot_difficulty,omitempty"`
+	Connected     bool          `json:"connected"`
 	Score        int     `json:"score"`
 	Tokens       GemSet  `json:"tokens"`
 	Bonuses      GemSet  `json:"bonuses"`        // Akumulasi diskon permanen dari kartu

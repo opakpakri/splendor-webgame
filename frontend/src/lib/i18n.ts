@@ -143,6 +143,13 @@ const translations = {
     chatPlaceholder: "Ketik pesan...",
     sendBtn: "Kirim",
     noChatsYet: "Belum ada pesan.",
+    botBadge: "BOT",
+    addBotLabel: "Tambah Bot AI",
+    addBotBtn: "+ Tambah Bot",
+    removeBotBtn: "Hapus",
+    botEasy: "Easy",
+    botNormal: "Normal",
+    botHard: "Hard",
   },
   en: {
     gems: {
@@ -255,6 +262,13 @@ const translations = {
     chatPlaceholder: "Type a message...",
     sendBtn: "Send",
     noChatsYet: "No messages yet.",
+    botBadge: "BOT",
+    addBotLabel: "Add AI Bot",
+    addBotBtn: "+ Add Bot",
+    removeBotBtn: "Remove",
+    botEasy: "Easy",
+    botNormal: "Normal",
+    botHard: "Hard",
   },
 } as const;
 

@@ -16,9 +16,10 @@ import (
 const codeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 type RoomSession struct {
-	Room    *game.Room
-	Clients map[*Client]bool
-	Mu      sync.RWMutex
+	Room         *game.Room
+	Clients      map[*Client]bool
+	Mu           sync.RWMutex
+	botScheduled bool
 }
 
 type Hub struct {
@@ -220,6 +221,54 @@ func (h *Hub) BroadcastState(rs *RoomSession) {
 	}
 	rs.Mu.RUnlock()
 	rs.Room.Mu.RUnlock()
+
+	h.maybeScheduleBotTurn(rs)
+}
+
+func (h *Hub) maybeScheduleBotTurn(rs *RoomSession) {
+	rs.Room.Mu.RLock()
+	activePhase := rs.Room.Phase == game.PhasePlaying ||
+		rs.Room.Phase == game.PhaseFinalRound ||
+		rs.Room.Phase == game.PhaseDiscardExcess
+	isBotTurn := activePhase &&
+		len(rs.Room.Players) > 0 &&
+		rs.Room.TurnIndex >= 0 &&
+		rs.Room.TurnIndex < len(rs.Room.Players) &&
+		rs.Room.Players[rs.Room.TurnIndex].IsBot
+	phase := rs.Room.Phase
+	rs.Room.Mu.RUnlock()
+
+	if !isBotTurn {
+		return
+	}
+
+	rs.Mu.Lock()
+	if rs.botScheduled {
+		rs.Mu.Unlock()
+		return
+	}
+	rs.botScheduled = true
+	rs.Mu.Unlock()
+
+	delay := 900 * time.Millisecond
+	if phase == game.PhaseDiscardExcess {
+		delay = 500 * time.Millisecond
+	}
+	go h.runBotTurn(rs, delay)
+}
+
+func (h *Hub) runBotTurn(rs *RoomSession, delay time.Duration) {
+	time.Sleep(delay)
+
+	acted, err := rs.Room.ExecuteBotTurn()
+
+	rs.Mu.Lock()
+	rs.botScheduled = false
+	rs.Mu.Unlock()
+
+	if err == nil && acted {
+		h.BroadcastState(rs)
+	}
 }
 
 func (h *Hub) runCleanupTicker() {

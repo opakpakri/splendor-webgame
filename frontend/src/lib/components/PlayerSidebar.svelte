@@ -110,6 +110,11 @@
 							class="w-2 h-2 rounded-full shrink-0 {player.connected ? 'bg-emerald-400' : 'bg-red-500 animate-pulse'}"
 						></span>
 						<span class="font-semibold text-sm truncate text-[#F4F4F0]">{player.username}</span>
+						{#if player.is_bot}
+							<span class="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 text-sky-300 font-bold uppercase tracking-wider shrink-0">
+								{$t.botBadge}{player.bot_difficulty ? ` · ${player.bot_difficulty}` : ''}
+							</span>
+						{/if}
 					</div>
 					<div class="flex items-center gap-2 shrink-0">
 						<span class="text-[11px] font-mono tabular-nums whitespace-nowrap {isTurn ? 'text-amber-300 font-semibold' : 'text-zinc-400'}">

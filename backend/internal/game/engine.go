@@ -367,6 +367,25 @@ func (r *Room) VoteTerminate(sessionToken string, agree bool) error {
 	r.TerminateVotes = append(r.TerminateVotes, sender.ID)
 	r.AddLog(fmt.Sprintf("%s setuju mengakhiri permainan (%d/%d)", sender.Username, len(r.TerminateVotes), len(r.Players)))
 
+	// Bot otomatis menyetujui voting pengakhiran permainan dari pemain manusia
+	if !sender.IsBot {
+		for _, p := range r.Players {
+			if !p.IsBot {
+				continue
+			}
+			alreadyVoted := false
+			for _, id := range r.TerminateVotes {
+				if id == p.ID {
+					alreadyVoted = true
+					break
+				}
+			}
+			if !alreadyVoted {
+				r.TerminateVotes = append(r.TerminateVotes, p.ID)
+			}
+		}
+	}
+
 	if len(r.TerminateVotes) >= len(r.Players) {
 		now := time.Now().Unix()
 		if len(r.Players) > 0 && r.TurnStartedAt > 0 && now >= r.TurnStartedAt {

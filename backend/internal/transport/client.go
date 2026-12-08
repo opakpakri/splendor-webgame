@@ -147,6 +147,20 @@ func (c *Client) handleMessage(env InboundMessage) {
 	switch env.Type {
 	case "START_GAME":
 		actionErr = rs.Room.StartGame(c.sessionToken)
+	case "ADD_BOT":
+		var p AddBotPayload
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			c.SendError("Payload ADD_BOT tidak valid")
+			return
+		}
+		actionErr = rs.Room.AddBot(c.sessionToken, p.Difficulty)
+	case "REMOVE_BOT":
+		var p RemoveBotPayload
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			c.SendError("Payload REMOVE_BOT tidak valid")
+			return
+		}
+		actionErr = rs.Room.RemoveBot(c.sessionToken, p.BotID)
 	case "TAKE_TOKENS":
 		var p TakeTokensPayload
 		if err := json.Unmarshal(env.Payload, &p); err != nil {

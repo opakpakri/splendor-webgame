@@ -20,6 +20,8 @@
 		connectAndJoin,
 		disconnect,
 		startGame,
+		addBot,
+		removeBot,
 		takeTokens,
 		reserveCard,
 		buyCard,
@@ -33,6 +35,7 @@
 	} from '$lib/stores/game';
 
 	const roomCode = $derived(($page.params.code || '').toUpperCase());
+	let botDifficulty = $state<'easy' | 'normal' | 'hard'>('normal');
 
 	let usernamePrompt = $state('');
 	let needsUsername = $state(false);
@@ -340,19 +343,57 @@
 				<div class="space-y-2">
 					{#each room.players as p}
 						<div class="flex items-center justify-between rounded-lg bg-[#07120E] border border-white/10 px-3.5 py-2.5">
-							<div class="flex items-center gap-2">
-								<span class="w-2 h-2 rounded-full {p.connected ? 'bg-emerald-400' : 'bg-zinc-600'}"></span>
-								<span class="font-semibold text-sm text-[#F4F4F0]">{p.username}</span>
+							<div class="flex items-center gap-2 min-w-0">
+								<span class="w-2 h-2 rounded-full shrink-0 {p.connected ? 'bg-emerald-400' : 'bg-zinc-600'}"></span>
+								<span class="font-semibold text-sm text-[#F4F4F0] truncate">{p.username}</span>
 								{#if p.id === $gameStore.myPlayerID}
 									<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-zinc-300">{$t.youBadge}</span>
 								{/if}
+								{#if p.is_bot}
+									<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 text-sky-300 font-semibold uppercase">
+										{$t.botBadge} · {p.bot_difficulty || 'normal'}
+									</span>
+								{/if}
 							</div>
-							{#if p.is_host}
-								<span class="text-[11px] font-semibold text-amber-400">Host</span>
-							{/if}
+							<div class="flex items-center gap-2 shrink-0">
+								{#if p.is_host}
+									<span class="text-[11px] font-semibold text-amber-400">Host</span>
+								{/if}
+								{#if myPlayer?.is_host && p.is_bot}
+									<button
+										type="button"
+										onclick={() => removeBot(p.id)}
+										class="text-[11px] px-2 py-0.5 rounded bg-red-500/15 hover:bg-red-500/30 border border-red-400/30 text-red-300 font-semibold transition cursor-pointer"
+									>
+										{$t.removeBotBtn}
+									</button>
+								{/if}
+							</div>
 						</div>
 					{/each}
 				</div>
+				{#if myPlayer?.is_host && room.players.length < (room.max_players || 4)}
+					<div class="mt-3 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+						<span class="text-xs font-semibold text-zinc-300">{$t.addBotLabel}</span>
+						<div class="flex items-center gap-2">
+							<select
+								bind:value={botDifficulty}
+								class="rounded-lg bg-[#07120E] border border-white/15 px-2.5 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-amber-400/60"
+							>
+								<option value="easy">{$t.botEasy}</option>
+								<option value="normal">{$t.botNormal}</option>
+								<option value="hard">{$t.botHard}</option>
+							</select>
+							<button
+								type="button"
+								onclick={() => addBot(botDifficulty)}
+								class="rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 px-3 py-1.5 text-xs font-semibold text-sky-200 transition cursor-pointer"
+							>
+								{$t.addBotBtn}
+							</button>
+						</div>
+					</div>
+				{/if}
 			</div>
 
 			<div class="flex items-center gap-2">

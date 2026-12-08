@@ -226,3 +226,104 @@ func (r *Room) StartGame(senderSessionToken string) error {
 
 	return nil
 }
+
+func normalizeBotDifficulty(raw string) BotDifficulty {
+	switch BotDifficulty(raw) {
+	case BotEasy, BotNormal, BotHard:
+		return BotDifficulty(raw)
+	default:
+		return BotNormal
+	}
+}
+
+// AddBot menambahkan pemain AI ke room selama masih di lobby (khusus host).
+func (r *Room) AddBot(senderSessionToken, difficulty string) error {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+
+	if r.Phase != PhaseLobby {
+		return fmt.Errorf("bot hanya dapat ditambahkan di lobby")
+	}
+
+	var sender *Player
+	for _, p := range r.Players {
+		if p.SessionToken == senderSessionToken {
+			sender = p
+			break
+		}
+	}
+	if sender == nil || !sender.IsHost {
+		return fmt.Errorf("hanya host yang dapat menambahkan bot")
+	}
+	if len(r.Players) >= r.MaxPlayers {
+		return fmt.Errorf("room sudah penuh (maksimal %d pemain)", r.MaxPlayers)
+	}
+
+	diff := normalizeBotDifficulty(difficulty)
+	used := make(map[string]bool, len(r.Players))
+	for _, p := range r.Players {
+		used[p.ID] = true
+	}
+
+	botNum := 1
+	var botID string
+	for {
+		candidate := fmt.Sprintf("bot%d", botNum)
+		if !used[candidate] {
+			botID = candidate
+			break
+		}
+		botNum++
+	}
+
+	bot := &Player{
+		SessionToken:  "bot-session-" + botID,
+		ID:            botID,
+		Username:      fmt.Sprintf("Bot #%d", botNum),
+		IsHost:        false,
+		IsBot:         true,
+		BotDifficulty: diff,
+		Connected:     true,
+		Tokens:        NewGemSet(),
+		Bonuses:       NewGemSet(),
+		Reserved:      make([]Card, 0, 3),
+		Nobles:        make([]Noble, 0),
+	}
+	r.Players = append(r.Players, bot)
+	r.LastUpdatedAt = time.Now().Unix()
+	r.AddLog(fmt.Sprintf("%s (%s) bergabung ke lobby", bot.Username, diff))
+	return nil
+}
+
+// RemoveBot menghapus bot tertentu dari room selama masih di lobby (khusus host).
+func (r *Room) RemoveBot(senderSessionToken, botID string) error {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+
+	if r.Phase != PhaseLobby {
+		return fmt.Errorf("bot hanya dapat dihapus di lobby")
+	}
+
+	var sender *Player
+	for _, p := range r.Players {
+		if p.SessionToken == senderSessionToken {
+			sender = p
+			break
+		}
+	}
+	if sender == nil || !sender.IsHost {
+		return fmt.Errorf("hanya host yang dapat menghapus bot")
+	}
+
+	for i, p := range r.Players {
+		if p.ID == botID && p.IsBot {
+			name := p.Username
+			r.Players = append(r.Players[:i], r.Players[i+1:]...)
+			r.LastUpdatedAt = time.Now().Unix()
+			r.AddLog(fmt.Sprintf("%s dikeluarkan dari lobby", name))
+			return nil
+		}
+	}
+
+	return fmt.Errorf("bot tidak ditemukan")
+}

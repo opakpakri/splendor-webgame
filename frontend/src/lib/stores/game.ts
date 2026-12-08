@@ -32,6 +32,8 @@ export interface Player {
 	id: string;
 	username: string;
 	is_host: boolean;
+	is_bot?: boolean;
+	bot_difficulty?: 'easy' | 'normal' | 'hard';
 	connected: boolean;
 	score: number;
 	tokens: GemSet;
@@ -259,6 +261,14 @@ function sendRaw(type: string, payload: unknown) {
 
 export function startGame() {
 	sendRaw('START_GAME', {});
+}
+
+export function addBot(difficulty: 'easy' | 'normal' | 'hard') {
+	sendRaw('ADD_BOT', { difficulty });
+}
+
+export function removeBot(botId: string) {
+	sendRaw('REMOVE_BOT', { bot_id: botId });
 }
 
 export function takeTokens(tokens: GemColor[]) {

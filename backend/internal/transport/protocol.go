@@ -44,6 +44,14 @@ type SendChatPayload struct {
 	Text string `json:"text"`
 }
 
+type AddBotPayload struct {
+	Difficulty string `json:"difficulty"`
+}
+
+type RemoveBotPayload struct {
+	BotID string `json:"bot_id"`
+}
+
 type OutboundState struct {
 	Type       string      `json:"type"` // "STATE_SYNC"
 	Room       *game.Room  `json:"room"`
