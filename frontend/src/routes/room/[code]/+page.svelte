@@ -412,13 +412,17 @@
 							<span>{$t.yourTurn}</span>
 						</div>
 					{:else if currentTurnPlayer}
-						<div class="px-3 py-1 rounded-full bg-[#0E241C] border {currentTurnPlayer.connected ? 'border-white/15' : 'border-red-500/50'} text-zinc-300 text-[11px] sm:text-xs font-medium truncate max-w-[160px] sm:max-w-[220px] flex items-center gap-1">
+						<div class="px-3 py-1 rounded-full bg-[#0E241C] border {currentTurnPlayer.connected ? 'border-white/15' : 'border-red-500/50'} text-zinc-300 text-[11px] sm:text-xs font-medium truncate max-w-[140px] sm:max-w-[200px] flex items-center gap-1">
 							<span class="truncate">{$t.turnOf} <strong class="text-amber-300">{currentTurnPlayer.username}</strong></span>
 							{#if !currentTurnPlayer.connected}
 								<span class="text-[10px] px-1 rounded bg-red-500/25 text-red-300 font-semibold shrink-0">{$t.offlineBadge}</span>
 							{/if}
 						</div>
 					{/if}
+
+					<span class="px-2.5 py-1 rounded-full bg-[#0B1B15] border border-white/15 text-zinc-200 text-[11px] sm:text-xs font-semibold tabular-nums whitespace-nowrap">
+						{$t.roundLabel} {room.round || 1}
+					</span>
 
 					{#if room.phase === 'FINAL_ROUND'}
 						<span class="hidden md:inline text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold whitespace-nowrap">

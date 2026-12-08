@@ -83,6 +83,8 @@ func (r *Room) completeTurn(player *Player) {
 				break
 			}
 		}
+	} else if r.TurnIndex == 0 {
+		r.Round++
 	}
 }
 

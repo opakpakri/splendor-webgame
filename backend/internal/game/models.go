@@ -105,6 +105,7 @@ type Room struct {
 	TerminateVotes    []string     `json:"terminate_votes"`
 	Players        []*Player    `json:"players"`
 	TurnIndex     int          `json:"turn_index"`
+	Round         int          `json:"round"`
 	Bank          GemSet       `json:"bank"`
 	Nobles        []Noble      `json:"nobles"`
 	BoardTier1    []*Card      `json:"board_tier1"` // Selalu panjang 4 (nil jika dek habis)

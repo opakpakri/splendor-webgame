@@ -53,6 +53,7 @@ export interface Room {
 	terminate_votes: string[];
 	players: Player[];
 	turn_index: number;
+	round: number;
 	bank: GemSet;
 	nobles: Noble[];
 	board_tier1: (Card | null)[];

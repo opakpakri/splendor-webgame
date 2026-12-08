@@ -210,6 +210,7 @@ func (r *Room) StartGame(senderSessionToken string) error {
 
 	now := time.Now().Unix()
 	r.TurnIndex = 0
+	r.Round = 1
 	r.Phase = PhasePlaying
 	r.WinnerID = ""
 	r.WasFinalRound = false
