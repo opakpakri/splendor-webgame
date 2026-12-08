@@ -25,6 +25,7 @@
 		buyCard,
 		discardTokens,
 		voteTerminate,
+		sendChat,
 		getSavedUsername,
 		saveUsername,
 		STANDARD_GEMS,
@@ -411,8 +412,11 @@
 							<span>{$t.yourTurn}</span>
 						</div>
 					{:else if currentTurnPlayer}
-						<div class="px-3 py-1 rounded-full bg-[#0E241C] border border-white/15 text-zinc-300 text-[11px] sm:text-xs font-medium truncate max-w-[140px] sm:max-w-[180px]">
-							{$t.turnOf} <strong class="text-amber-300">{currentTurnPlayer.username}</strong>
+						<div class="px-3 py-1 rounded-full bg-[#0E241C] border {currentTurnPlayer.connected ? 'border-white/15' : 'border-red-500/50'} text-zinc-300 text-[11px] sm:text-xs font-medium truncate max-w-[160px] sm:max-w-[220px] flex items-center gap-1">
+							<span class="truncate">{$t.turnOf} <strong class="text-amber-300">{currentTurnPlayer.username}</strong></span>
+							{#if !currentTurnPlayer.connected}
+								<span class="text-[10px] px-1 rounded bg-red-500/25 text-red-300 font-semibold shrink-0">{$t.offlineBadge}</span>
+							{/if}
 						</div>
 					{/if}
 
@@ -632,10 +636,12 @@
 							turnIndex={room.turn_index}
 							myPlayerID={$gameStore.myPlayerID}
 							logs={room.logs}
+							chats={room.chats || []}
 							phase={room.phase}
 							turnStartedAt={room.turn_started_at || 0}
 							{nowSec}
 							hideChips={room.hide_opponent_chips}
+							onSendChat={(text) => sendChat(text)}
 						/>
 					</div>
 					<div class="hidden lg:block">
@@ -765,6 +771,52 @@
 				onClose={() => (activeSelection = null)}
 			/>
 		{/if}
+	{/if}
+
+	<!-- Popup Peringatan Koneksi Terputus (Butuh Refresh / Reconnect) -->
+	{#if $gameStore.disconnected && !needsUsername}
+		<div
+			transition:fade={{ duration: 150 }}
+			class="fixed inset-0 z-[70] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+		>
+			<div
+				transition:scale={{ start: 0.92, duration: 200, easing: backOut }}
+				class="w-full max-w-sm bg-[#1A0E10] border-2 border-red-500/70 rounded-2xl p-6 text-center shadow-[0_24px_60px_rgba(0,0,0,0.8)]"
+			>
+				<div class="w-11 h-11 mx-auto mb-3 rounded-full bg-red-500/20 border border-red-400/50 flex items-center justify-center text-red-300">
+					<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+						<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+						<line x1="12" y1="9" x2="12" y2="13" />
+						<line x1="12" y1="17" x2="12.01" y2="17" />
+					</svg>
+				</div>
+				<h3 class="font-display text-lg font-extrabold text-red-300 mb-1.5">
+					{$t.disconnectedTitle}
+				</h3>
+				<p class="text-xs text-zinc-200 leading-relaxed mb-5">
+					{$t.disconnectedDesc}
+				</p>
+				<div class="flex flex-col gap-2">
+					<button
+						type="button"
+						onclick={() => window.location.reload()}
+						class="w-full rounded-lg py-2.5 px-4 bg-red-600 hover:bg-red-500 text-white font-bold text-xs transition shadow cursor-pointer"
+					>
+						{$t.refreshBrowserBtn}
+					</button>
+					<button
+						type="button"
+						onclick={() => {
+							const saved = getSavedUsername();
+							if (saved) connectAndJoin(roomCode, saved);
+						}}
+						class="w-full rounded-lg py-2 px-4 bg-white/10 hover:bg-white/15 border border-white/15 text-zinc-200 font-semibold text-xs transition cursor-pointer"
+					>
+						{$t.reconnectBtn}
+					</button>
+				</div>
+			</div>
+		</div>
 	{/if}
 
 	<!-- Popup Voting Akhiri Permainan (Terpusat) -->

@@ -6,6 +6,7 @@
 	import {
 		type Player,
 		type RoomPhase,
+		type ChatMessage,
 		ALL_GEMS,
 		STANDARD_GEMS,
 		GEM_META
@@ -16,10 +17,12 @@
 		turnIndex: number;
 		myPlayerID: string;
 		logs: string[];
+		chats: ChatMessage[];
 		phase: RoomPhase;
 		turnStartedAt?: number;
 		nowSec: number;
 		hideChips?: boolean;
+		onSendChat: (text: string) => void;
 	}
 
 	let {
@@ -27,10 +30,12 @@
 		turnIndex,
 		myPlayerID,
 		logs,
+		chats,
 		phase,
 		turnStartedAt = 0,
 		nowSec,
-		hideChips = false
+		hideChips = false,
+		onSendChat
 	}: Props = $props();
 
 	function formatTime(sec: number): string {
@@ -49,12 +54,40 @@
 	}
 
 	let logContainer: HTMLDivElement | undefined = $state();
+	let chatContainer: HTMLDivElement | undefined = $state();
+	let activeTab = $state<'moves' | 'chat'>('moves');
+	let chatInput = $state('');
+	let seenChatCount = $state(0);
+
+	const unreadChats = $derived(
+		activeTab === 'chat' ? 0 : Math.max(0, chats.length - seenChatCount)
+	);
 
 	$effect(() => {
-		if (logs && logContainer) {
+		if (activeTab === 'chat') {
+			seenChatCount = chats.length;
+		}
+	});
+
+	$effect(() => {
+		if (logs && logContainer && activeTab === 'moves') {
 			logContainer.scrollTop = logContainer.scrollHeight;
 		}
 	});
+
+	$effect(() => {
+		if (chats && chatContainer && activeTab === 'chat') {
+			chatContainer.scrollTop = chatContainer.scrollHeight;
+		}
+	});
+
+	function submitChat(e: SubmitEvent) {
+		e.preventDefault();
+		const clean = chatInput.trim();
+		if (!clean) return;
+		onSendChat(clean);
+		chatInput = '';
+	}
 
 	// Tampilkan pemain lawan di sidebar (atau semua jika ingin pantau lengkap, tapi di dock sudah ada "Anda")
 	const opponents = $derived(players.filter((p) => p.id !== myPlayerID));
@@ -71,10 +104,10 @@
 				class="rounded-xl border px-3 py-2.5 transition-colors bg-[#0B1B15]/85 shadow
 				{isTurn ? 'border-amber-400/70 ring-1 ring-amber-400/25' : 'border-white/10'}"
 			>
-				<div class="flex items-center justify-between gap-2 {!hideChips && (isTurn || player.reserved_count > 0 || (player.nobles?.length || 0) > 0) ? 'mb-1' : hideChips && (isTurn || (player.nobles?.length || 0) > 0) ? 'mb-1' : hideChips ? '' : 'mb-2'}">
+				<div class="flex items-center justify-between gap-2 {!hideChips && (isTurn || !player.connected || player.reserved_count > 0 || (player.nobles?.length || 0) > 0) ? 'mb-1' : hideChips && (isTurn || !player.connected || (player.nobles?.length || 0) > 0) ? 'mb-1' : hideChips ? '' : 'mb-2'}">
 					<div class="flex items-center gap-1.5 min-w-0">
 						<span
-							class="w-2 h-2 rounded-full shrink-0 {player.connected ? 'bg-emerald-400' : 'bg-zinc-600'}"
+							class="w-2 h-2 rounded-full shrink-0 {player.connected ? 'bg-emerald-400' : 'bg-red-500 animate-pulse'}"
 						></span>
 						<span class="font-semibold text-sm truncate text-[#F4F4F0]">{player.username}</span>
 					</div>
@@ -88,8 +121,13 @@
 					</div>
 				</div>
 
-				{#if isTurn || (!hideChips && player.reserved_count > 0) || (player.nobles?.length || 0) > 0}
+				{#if isTurn || !player.connected || (!hideChips && player.reserved_count > 0) || (player.nobles?.length || 0) > 0}
 					<div class="flex flex-wrap items-center gap-1.5 {hideChips ? '' : 'mb-2'}">
+						{#if !player.connected}
+							<span class="text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 border border-red-400/40 text-red-300 font-semibold whitespace-nowrap">
+								{$t.offlineBadge}
+							</span>
+						{/if}
 						{#if isTurn}
 							<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold whitespace-nowrap">
 								{$t.turnTag}
@@ -151,24 +189,90 @@
 		{/each}
 	</div>
 
-	<!-- Panel MOVES / LOG AKSI -->
-	<div class="flex-1 min-h-0 flex flex-col bg-[#0B1B15]/85 border border-white/10 rounded-xl p-3 overflow-hidden shadow">
-		<div class="text-[11px] font-semibold uppercase tracking-widest text-zinc-400 mb-2">
-			{$t.movesTitle}
+	<!-- Panel MOVES & CHAT (Tab) -->
+	<div class="flex-1 min-h-[190px] flex flex-col bg-[#0B1B15]/85 border border-white/10 rounded-xl p-3 overflow-hidden shadow">
+		<div class="flex items-center gap-1.5 border-b border-white/10 pb-2 mb-2 shrink-0">
+			<button
+				type="button"
+				onclick={() => (activeTab = 'moves')}
+				class="px-2.5 py-1 rounded-md text-[11px] font-semibold uppercase tracking-wider transition cursor-pointer
+				{activeTab === 'moves'
+					? 'bg-white/10 text-amber-300'
+					: 'text-zinc-400 hover:text-zinc-200'}"
+			>
+				{$t.movesTitle}
+			</button>
+			<button
+				type="button"
+				onclick={() => {
+					activeTab = 'chat';
+					seenChatCount = chats.length;
+				}}
+				class="px-2.5 py-1 rounded-md text-[11px] font-semibold uppercase tracking-wider transition cursor-pointer flex items-center gap-1.5
+				{activeTab === 'chat'
+					? 'bg-white/10 text-amber-300'
+					: 'text-zinc-400 hover:text-zinc-200'}"
+			>
+				<span>{$t.chatTab}</span>
+				{#if unreadChats > 0}
+					<span class="min-w-4 h-4 px-1 rounded-full bg-amber-400 text-[#121814] text-[10px] font-extrabold tabular-nums flex items-center justify-center">
+						{unreadChats}
+					</span>
+				{/if}
+			</button>
 		</div>
-		<div bind:this={logContainer} class="flex-1 overflow-y-auto thin-scroll space-y-1.5 text-xs text-zinc-300">
-			{#if logs.length === 0}
-				<div class="border-l-2 border-emerald-500/40 pl-2 text-zinc-400">{$t.gameBegins}</div>
-			{:else}
-				{#each logs as entry, idx (`${idx}-${entry}`)}
-					<div
-						in:fly={{ x: 10, duration: 200, easing: cubicOut }}
-						class="border-l-2 border-emerald-500/35 pl-2 leading-snug text-zinc-300"
-					>
-						{entry}
-					</div>
-				{/each}
-			{/if}
-		</div>
+
+		{#if activeTab === 'moves'}
+			<div bind:this={logContainer} class="flex-1 overflow-y-auto thin-scroll space-y-1.5 text-xs text-zinc-300">
+				{#if logs.length === 0}
+					<div class="border-l-2 border-emerald-500/40 pl-2 text-zinc-400">{$t.gameBegins}</div>
+				{:else}
+					{#each logs as entry, idx (`${idx}-${entry}`)}
+						<div
+							in:fly={{ x: 10, duration: 200, easing: cubicOut }}
+							class="border-l-2 border-emerald-500/35 pl-2 leading-snug text-zinc-300"
+						>
+							{entry}
+						</div>
+					{/each}
+				{/if}
+			</div>
+		{:else}
+			<div bind:this={chatContainer} class="flex-1 overflow-y-auto thin-scroll space-y-2 text-xs mb-2">
+				{#if chats.length === 0}
+					<p class="text-zinc-500 italic">{$t.noChatsYet}</p>
+				{:else}
+					{#each chats as msg, idx (`${msg.sent_at}-${msg.player_id}-${idx}`)}
+						{@const isMe = msg.player_id === myPlayerID}
+						<div in:fly={{ y: 8, duration: 180, easing: cubicOut }} class="leading-snug">
+							<span class="font-semibold {isMe ? 'text-amber-300' : 'text-emerald-300'}">
+								{msg.username}:
+							</span>
+							<span class="text-zinc-200 break-words">{msg.text}</span>
+						</div>
+					{/each}
+				{/if}
+			</div>
+
+			<form onsubmit={submitChat} class="flex items-center gap-1.5 shrink-0 pt-1 border-t border-white/10">
+				<input
+					type="text"
+					maxlength={200}
+					bind:value={chatInput}
+					placeholder={$t.chatPlaceholder}
+					class="flex-1 min-w-0 rounded-lg bg-[#07120E] border border-white/15 px-2.5 py-1.5 text-xs text-[#F4F4F0] placeholder-zinc-500 focus:outline-none focus:border-amber-400"
+				/>
+				<button
+					type="submit"
+					disabled={!chatInput.trim()}
+					class="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-bold transition
+					{chatInput.trim()
+						? 'bg-amber-500 hover:bg-amber-400 text-[#121814] cursor-pointer'
+						: 'bg-zinc-800 text-zinc-500 cursor-not-allowed'}"
+				>
+					{$t.sendBtn}
+				</button>
+			</form>
+		{/if}
 	</div>
 </div>

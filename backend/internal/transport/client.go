@@ -182,6 +182,13 @@ func (c *Client) handleMessage(env InboundMessage) {
 			return
 		}
 		actionErr = rs.Room.VoteTerminate(c.sessionToken, p.Agree)
+	case "SEND_CHAT":
+		var p SendChatPayload
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			c.SendError("Payload SEND_CHAT tidak valid")
+			return
+		}
+		actionErr = rs.Room.SendChat(c.sessionToken, p.Text)
 	default:
 		c.SendError("Tipe aksi tidak dikenal: " + env.Type)
 		return

@@ -384,3 +384,40 @@ func (r *Room) VoteTerminate(sessionToken string, agree bool) error {
 
 	return nil
 }
+
+// SendChat menambahkan pesan obrolan dari pemain ke dalam room.
+func (r *Room) SendChat(sessionToken, text string) error {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+
+	clean := strings.TrimSpace(text)
+	if clean == "" {
+		return fmt.Errorf("pesan tidak boleh kosong")
+	}
+	if len(clean) > 200 {
+		clean = clean[:200]
+	}
+
+	var sender *Player
+	for _, p := range r.Players {
+		if p.SessionToken == sessionToken {
+			sender = p
+			break
+		}
+	}
+	if sender == nil {
+		return fmt.Errorf("pemain tidak ditemukan")
+	}
+
+	r.Chats = append(r.Chats, ChatMessage{
+		PlayerID: sender.ID,
+		Username: sender.Username,
+		Text:     clean,
+		SentAt:   time.Now().Unix(),
+	})
+	if len(r.Chats) > 50 {
+		r.Chats = r.Chats[len(r.Chats)-50:]
+	}
+	r.LastUpdatedAt = time.Now().Unix()
+	return nil
+}

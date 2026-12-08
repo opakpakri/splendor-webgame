@@ -21,6 +21,13 @@ export interface Noble {
 	requirements: Partial<Record<GemColor, number>>;
 }
 
+export interface ChatMessage {
+	player_id: string;
+	username: string;
+	text: string;
+	sent_at: number;
+}
+
 export interface Player {
 	id: string;
 	username: string;
@@ -53,6 +60,7 @@ export interface Room {
 	board_tier3: (Card | null)[];
 	winner_id?: string;
 	logs: string[];
+	chats: ChatMessage[];
 	started_at?: number;
 	finished_at?: number;
 	turn_started_at?: number;
@@ -61,6 +69,7 @@ export interface Room {
 export interface GameState {
 	connected: boolean;
 	connecting: boolean;
+	disconnected: boolean;
 	room: Room | null;
 	deckCounts: [number, number, number];
 	myReserved: Card[];
@@ -119,6 +128,7 @@ export const GEM_META: Record<
 export const gameStore = writable<GameState>({
 	connected: false,
 	connecting: false,
+	disconnected: false,
 	room: null,
 	deckCounts: [0, 0, 0],
 	myReserved: [],
@@ -127,6 +137,7 @@ export const gameStore = writable<GameState>({
 });
 
 let ws: WebSocket | null = null;
+let intentionalClose = false;
 let errorTimer: ReturnType<typeof setTimeout> | null = null;
 
 function setError(msg: string | null) {
@@ -170,14 +181,15 @@ export function connectAndJoin(roomCode: string, username: string) {
 	const sessionToken = getOrCreateSessionToken();
 	saveUsername(username);
 
-	gameStore.update((s) => ({ ...s, connecting: true, error: null }));
+	intentionalClose = false;
+	gameStore.update((s) => ({ ...s, connecting: true, disconnected: false, error: null }));
 
 	const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
 	const wsUrl = `${protocol}//${window.location.host}/ws`;
 	ws = new WebSocket(wsUrl);
 
 	ws.onopen = () => {
-		gameStore.update((s) => ({ ...s, connected: true, connecting: false }));
+		gameStore.update((s) => ({ ...s, connected: true, connecting: false, disconnected: false }));
 		sendRaw('JOIN_ROOM', {
 			room_code: roomCode.toUpperCase().trim(),
 			username: username.trim(),
@@ -205,7 +217,13 @@ export function connectAndJoin(roomCode: string, username: string) {
 	};
 
 	ws.onclose = () => {
-		gameStore.update((s) => ({ ...s, connected: false, connecting: false }));
+		const wasIntentional = intentionalClose;
+		gameStore.update((s) => ({
+			...s,
+			connected: false,
+			connecting: false,
+			disconnected: !wasIntentional
+		}));
 	};
 
 	ws.onerror = () => {
@@ -214,6 +232,7 @@ export function connectAndJoin(roomCode: string, username: string) {
 }
 
 export function disconnect() {
+	intentionalClose = true;
 	if (ws) {
 		ws.close();
 		ws = null;
@@ -222,6 +241,7 @@ export function disconnect() {
 		...s,
 		connected: false,
 		connecting: false,
+		disconnected: false,
 		room: null,
 		myReserved: [],
 		myPlayerID: ''
@@ -258,6 +278,12 @@ export function discardTokens(tokens: GemColor[]) {
 
 export function voteTerminate(agree: boolean) {
 	sendRaw('VOTE_TERMINATE', { agree });
+}
+
+export function sendChat(text: string) {
+	const clean = text.trim();
+	if (!clean) return;
+	sendRaw('SEND_CHAT', { text: clean });
 }
 
 export function totalTokens(tokens: Partial<Record<GemColor, number>>): number {

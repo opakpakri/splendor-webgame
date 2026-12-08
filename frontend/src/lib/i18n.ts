@@ -133,6 +133,15 @@ const translations = {
     agreeEnd: "Setuju Akhiri",
     rejectEnd: "Tolak",
     waitingVotes: "Menunggu pemain lain...",
+    disconnectedTitle: "Koneksi Terputus!",
+    disconnectedDesc: "Koneksi Anda ke server terputus. Segera refresh browser atau hubungkan ulang agar pemain lain tidak menunggu.",
+    refreshBrowserBtn: "Refresh Browser",
+    reconnectBtn: "Hubungkan Ulang",
+    offlineBadge: "Offline",
+    chatTab: "Chat",
+    chatPlaceholder: "Ketik pesan...",
+    sendBtn: "Kirim",
+    noChatsYet: "Belum ada pesan.",
   },
   en: {
     gems: {
@@ -235,6 +244,15 @@ const translations = {
     agreeEnd: "Agree to End",
     rejectEnd: "Reject",
     waitingVotes: "Waiting for other players...",
+    disconnectedTitle: "Connection Lost!",
+    disconnectedDesc: "Your connection to the server was lost. Please refresh your browser or reconnect so other players are not kept waiting.",
+    refreshBrowserBtn: "Refresh Browser",
+    reconnectBtn: "Reconnect",
+    offlineBadge: "Offline",
+    chatTab: "Chat",
+    chatPlaceholder: "Type a message...",
+    sendBtn: "Send",
+    noChatsYet: "No messages yet.",
   },
 } as const;
 

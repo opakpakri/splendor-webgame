@@ -28,6 +28,7 @@ func NewRoom(code string, targetPoints, maxPlayers int, hideOpponentChips bool) 
 		BoardTier2:    make([]*Card, 4),
 		BoardTier3:    make([]*Card, 4),
 		Logs:          make([]string, 0),
+		Chats:         make([]ChatMessage, 0),
 		LastUpdatedAt: time.Now().Unix(),
 	}
 }

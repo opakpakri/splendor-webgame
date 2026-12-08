@@ -62,6 +62,13 @@ type Noble struct {
 	Requirements GemSet `json:"requirements"`
 }
 
+type ChatMessage struct {
+	PlayerID string `json:"player_id"`
+	Username string `json:"username"`
+	Text     string `json:"text"`
+	SentAt   int64  `json:"sent_at"`
+}
+
 type Player struct {
 	SessionToken string  `json:"-"`              // Tidak pernah di-broadcast ke pemain lain
 	ID           string  `json:"id"`
@@ -106,9 +113,10 @@ type Room struct {
 	DeckTier1     []Card       `json:"-"` // Tertutup (hanya kirim sisa panjangnya)
 	DeckTier2     []Card       `json:"-"`
 	DeckTier3     []Card       `json:"-"`
-	WinnerID      string       `json:"winner_id,omitempty"`
-	Logs          []string     `json:"logs"`
-	StartedAt     int64        `json:"started_at,omitempty"`
+	WinnerID      string        `json:"winner_id,omitempty"`
+	Logs          []string      `json:"logs"`
+	Chats         []ChatMessage `json:"chats"`
+	StartedAt     int64         `json:"started_at,omitempty"`
 	FinishedAt    int64        `json:"finished_at,omitempty"`
 	TurnStartedAt int64        `json:"turn_started_at,omitempty"`
 	LastUpdatedAt int64        `json:"-"`

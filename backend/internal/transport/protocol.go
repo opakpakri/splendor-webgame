@@ -40,6 +40,10 @@ type VoteTerminatePayload struct {
 	Agree bool `json:"agree"`
 }
 
+type SendChatPayload struct {
+	Text string `json:"text"`
+}
+
 type OutboundState struct {
 	Type       string      `json:"type"` // "STATE_SYNC"
 	Room       *game.Room  `json:"room"`
