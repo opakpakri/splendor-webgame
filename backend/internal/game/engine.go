@@ -88,6 +88,63 @@ func (r *Room) completeTurn(player *Player) {
 	}
 }
 
+// SkipTimedOutTurn men-skip giliran pemain saat ini jika waktu giliran telah melewati TurnTimeLimitSec.
+// Parameter expectedTurnStartedAt dan expectedTurnIndex memastikan tidak salah men-skip giliran yang baru saja berpindah.
+func (r *Room) SkipTimedOutTurn(expectedTurnStartedAt int64, expectedTurnIndex int) (bool, error) {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+
+	if r.TurnTimeLimitSec <= 0 {
+		return false, nil
+	}
+	if r.Phase != PhasePlaying && r.Phase != PhaseFinalRound && r.Phase != PhaseDiscardExcess {
+		return false, nil
+	}
+	if len(r.Players) == 0 || r.TurnIndex < 0 || r.TurnIndex >= len(r.Players) {
+		return false, nil
+	}
+	if r.TurnIndex != expectedTurnIndex || r.TurnStartedAt != expectedTurnStartedAt || r.TurnStartedAt <= 0 {
+		return false, nil
+	}
+
+	now := time.Now().Unix()
+	if now-r.TurnStartedAt < int64(r.TurnTimeLimitSec) {
+		return false, nil
+	}
+
+	player := r.Players[r.TurnIndex]
+	r.LastUpdatedAt = now
+
+	// Jika waktu habis saat sedang fase buang kelebihan token (>10), kembalikan kelebihan token ke bank otomatis.
+	if r.Phase == PhaseDiscardExcess && player.Tokens.Total() > 10 {
+		excess := player.Tokens.Total() - 10
+		for excess > 0 {
+			var maxColor GemColor
+			maxCount := 0
+			for _, g := range StandardGems {
+				if player.Tokens[g] > maxCount {
+					maxCount = player.Tokens[g]
+					maxColor = g
+				}
+			}
+			if maxCount == 0 && player.Tokens[Gold] > 0 {
+				maxColor = Gold
+				maxCount = player.Tokens[Gold]
+			}
+			if maxCount == 0 {
+				break
+			}
+			player.Tokens[maxColor]--
+			r.Bank[maxColor]++
+			excess--
+		}
+	}
+
+	r.AddLog(fmt.Sprintf("Waktu habis (%ds)! Giliran %s di-skip di ronde %d.", r.TurnTimeLimitSec, player.Username, r.Round))
+	r.completeTurn(player)
+	return true, nil
+}
+
 // TakeTokens memproses pengambilan 3 token warna berbeda atau 2 token warna sama.
 func (r *Room) TakeTokens(sessionToken string, tokens []GemColor) error {
 	r.Mu.Lock()

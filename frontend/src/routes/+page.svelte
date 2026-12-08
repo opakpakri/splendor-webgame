@@ -10,6 +10,7 @@
 	let targetPoints = $state(15);
 	let maxPlayers = $state(4);
 	let hideOpponentChips = $state(false);
+	let turnTimeLimit = $state(false);
 	let roomCodeInput = $state('');
 	let creating = $state(false);
 	let joining = $state(false);
@@ -43,7 +44,8 @@
 				body: JSON.stringify({
 					target_points: clampedTarget,
 					max_players: clampedPlayers,
-					hide_opponent_chips: hideOpponentChips
+					hide_opponent_chips: hideOpponentChips,
+					turn_time_limit_sec: turnTimeLimit ? 60 : 0
 				})
 			});
 			if (!res.ok) throw new Error($t.errCreateRoom);
@@ -193,7 +195,7 @@
 
 		<!-- Opsi Sembunyikan Chip Lawan -->
 		<label
-			class="mb-5 flex items-center justify-between gap-3 rounded-xl bg-[#07120E] border border-white/15 px-3.5 py-2.5 cursor-pointer hover:border-amber-400/40 transition select-none"
+			class="mb-2.5 flex items-center justify-between gap-3 rounded-xl bg-[#07120E] border border-white/15 px-3.5 py-2.5 cursor-pointer hover:border-amber-400/40 transition select-none"
 		>
 			<div class="min-w-0">
 				<div class="text-xs font-semibold text-[#F4F4F0]">{$t.hideChipsLabel}</div>
@@ -202,6 +204,21 @@
 			<input
 				type="checkbox"
 				bind:checked={hideOpponentChips}
+				class="w-4 h-4 accent-amber-400 rounded shrink-0 cursor-pointer"
+			/>
+		</label>
+
+		<!-- Opsi Batas Waktu Giliran 1 Menit/Ronde -->
+		<label
+			class="mb-5 flex items-center justify-between gap-3 rounded-xl bg-[#07120E] border border-white/15 px-3.5 py-2.5 cursor-pointer hover:border-amber-400/40 transition select-none"
+		>
+			<div class="min-w-0">
+				<div class="text-xs font-semibold text-[#F4F4F0]">{$t.turnTimeLimitLabel}</div>
+				<div class="text-[11px] text-zinc-400 leading-snug">{$t.turnTimeLimitHint}</div>
+			</div>
+			<input
+				type="checkbox"
+				bind:checked={turnTimeLimit}
 				class="w-4 h-4 accent-amber-400 rounded shrink-0 cursor-pointer"
 			/>
 		</label>

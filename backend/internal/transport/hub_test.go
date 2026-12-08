@@ -4,7 +4,7 @@ import "testing"
 
 func TestReconnectBeforeOldClientClosesKeepsPlayerConnected(t *testing.T) {
 	h := NewHub()
-	code := h.CreateRoom(15, 4, false)
+	code := h.CreateRoom(15, 4, false, 0)
 	rs, ok := h.GetRoomSession(code)
 	if !ok {
 		t.Fatalf("expected room %s to exist", code)

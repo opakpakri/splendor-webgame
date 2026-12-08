@@ -4,7 +4,7 @@ import "testing"
 
 func setupTestRoom(t *testing.T, playerCount int) (*Room, []string) {
 	t.Helper()
-	r := NewRoom("TST-123", 15, 4, false)
+	r := NewRoom("TST-123", 15, 4, false, 0)
 	tokens := make([]string, playerCount)
 	for i := 0; i < playerCount; i++ {
 		tok := "sess-" + string(rune('a'+i))
@@ -119,7 +119,7 @@ func TestReserveAndBuyWithGold(t *testing.T) {
 }
 
 func TestScaledDeckForHighTargetPoints(t *testing.T) {
-	r := NewRoom("TST-50P", 50, 4, false)
+	r := NewRoom("TST-50P", 50, 4, false, 0)
 	for i := 0; i < 4; i++ {
 		r.Players = append(r.Players, &Player{
 			SessionToken: "s" + string(rune('1'+i)),
@@ -146,7 +146,7 @@ func TestScaledDeckForHighTargetPoints(t *testing.T) {
 }
 
 func TestSixPlayersScalingAndTerminateVote(t *testing.T) {
-	r := NewRoom("TST-6P", 15, 6, true)
+	r := NewRoom("TST-6P", 15, 6, true, 0)
 	for i := 0; i < 6; i++ {
 		r.Players = append(r.Players, &Player{
 			SessionToken: "s" + string(rune('1'+i)),
@@ -194,5 +194,33 @@ func TestSixPlayersScalingAndTerminateVote(t *testing.T) {
 	}
 	if r.Phase != PhaseFinished || r.WinnerID != r.Players[2].ID {
 		t.Fatalf("expected PhaseFinished with winner %s, got phase=%s winner=%s", r.Players[2].ID, r.Phase, r.WinnerID)
+	}
+}
+
+func TestSkipTimedOutTurn(t *testing.T) {
+	r := NewRoom("TIM-001", 15, 2, false, 60)
+	r.Players = append(r.Players,
+		&Player{SessionToken: "s1", ID: "p1", Username: "A", IsHost: true, Connected: true, Tokens: NewGemSet(), Bonuses: NewGemSet()},
+		&Player{SessionToken: "s2", ID: "p2", Username: "B", Connected: true, Tokens: NewGemSet(), Bonuses: NewGemSet()},
+	)
+	if err := r.StartGame("s1"); err != nil {
+		t.Fatalf("StartGame failed: %v", err)
+	}
+
+	// Belum timeout -> tidak boleh di-skip
+	skipped, err := r.SkipTimedOutTurn(r.TurnStartedAt, r.TurnIndex)
+	if err != nil || skipped {
+		t.Fatalf("expected not skipped before deadline, got skipped=%v err=%v", skipped, err)
+	}
+
+	// Simulasi sudah lewat 60 detik
+	r.TurnStartedAt -= 61
+	firstTurnIdx := r.TurnIndex
+	skipped, err = r.SkipTimedOutTurn(r.TurnStartedAt, firstTurnIdx)
+	if err != nil || !skipped {
+		t.Fatalf("expected turn to be skipped after 61s, got skipped=%v err=%v", skipped, err)
+	}
+	if r.TurnIndex == firstTurnIdx {
+		t.Fatalf("expected TurnIndex to advance after skip")
 	}
 }

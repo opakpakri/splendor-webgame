@@ -52,6 +52,7 @@ export interface Room {
 	target_points: number;
 	max_players: number;
 	hide_opponent_chips: boolean;
+	turn_time_limit_sec?: number;
 	terminate_votes: string[];
 	players: Player[];
 	turn_index: number;

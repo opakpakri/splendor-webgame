@@ -20,6 +20,8 @@ type RoomSession struct {
 	Clients      map[*Client]bool
 	Mu           sync.RWMutex
 	botScheduled bool
+	turnTimer    *time.Timer
+	turnTimerGen uint64
 }
 
 type Hub struct {
@@ -50,7 +52,7 @@ func generateRoomCode() string {
 }
 
 // CreateRoom membuat room baru dengan kode unik 6 karakter (format XXX-XXX).
-func (h *Hub) CreateRoom(targetPoints, maxPlayers int, hideOpponentChips bool) string {
+func (h *Hub) CreateRoom(targetPoints, maxPlayers int, hideOpponentChips bool, turnTimeLimitSec int) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -63,7 +65,7 @@ func (h *Hub) CreateRoom(targetPoints, maxPlayers int, hideOpponentChips bool) s
 	}
 
 	h.rooms[code] = &RoomSession{
-		Room:    game.NewRoom(code, targetPoints, maxPlayers, hideOpponentChips),
+		Room:    game.NewRoom(code, targetPoints, maxPlayers, hideOpponentChips, turnTimeLimitSec),
 		Clients: make(map[*Client]bool),
 	}
 	return code
@@ -223,6 +225,52 @@ func (h *Hub) BroadcastState(rs *RoomSession) {
 	rs.Room.Mu.RUnlock()
 
 	h.maybeScheduleBotTurn(rs)
+	h.maybeScheduleTurnTimeout(rs)
+}
+
+func (h *Hub) maybeScheduleTurnTimeout(rs *RoomSession) {
+	rs.Room.Mu.RLock()
+	limit := rs.Room.TurnTimeLimitSec
+	activePhase := limit > 0 &&
+		(rs.Room.Phase == game.PhasePlaying ||
+			rs.Room.Phase == game.PhaseFinalRound ||
+			rs.Room.Phase == game.PhaseDiscardExcess)
+	turnStartedAt := rs.Room.TurnStartedAt
+	turnIndex := rs.Room.TurnIndex
+	rs.Room.Mu.RUnlock()
+
+	rs.Mu.Lock()
+	if rs.turnTimer != nil {
+		rs.turnTimer.Stop()
+		rs.turnTimer = nil
+	}
+	rs.turnTimerGen++
+	gen := rs.turnTimerGen
+	if activePhase && turnStartedAt > 0 {
+		deadline := time.Unix(turnStartedAt+int64(limit), 0)
+		wait := time.Until(deadline)
+		if wait < 50*time.Millisecond {
+			wait = 50 * time.Millisecond
+		}
+		rs.turnTimer = time.AfterFunc(wait, func() {
+			h.handleTurnTimeout(rs, gen, turnStartedAt, turnIndex)
+		})
+	}
+	rs.Mu.Unlock()
+}
+
+func (h *Hub) handleTurnTimeout(rs *RoomSession, gen uint64, expectedTurnStartedAt int64, expectedTurnIndex int) {
+	rs.Mu.RLock()
+	stillValid := rs.turnTimerGen == gen
+	rs.Mu.RUnlock()
+	if !stillValid {
+		return
+	}
+
+	skipped, err := rs.Room.SkipTimedOutTurn(expectedTurnStartedAt, expectedTurnIndex)
+	if err == nil && skipped {
+		h.BroadcastState(rs)
+	}
 }
 
 func (h *Hub) maybeScheduleBotTurn(rs *RoomSession) {
@@ -286,6 +334,10 @@ func (h *Hub) runCleanupTicker() {
 
 			if inactive > 30*60 || (finished && inactive > 10*60) {
 				rs.Mu.Lock()
+				if rs.turnTimer != nil {
+					rs.turnTimer.Stop()
+					rs.turnTimer = nil
+				}
 				for c := range rs.Clients {
 					close(c.send)
 					delete(rs.Clients, c)

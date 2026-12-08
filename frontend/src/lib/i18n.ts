@@ -150,6 +150,9 @@ const translations = {
     botEasy: "Easy",
     botNormal: "Normal",
     botHard: "Hard",
+    turnTimeLimitLabel: "Batas Waktu Giliran (1 Menit/Ronde)",
+    turnTimeLimitHint: "Lewat 1 menit otomatis di-skip di ronde tersebut",
+    turnTimeLimitBadge: "60s/Giliran",
   },
   en: {
     gems: {
@@ -269,6 +272,9 @@ const translations = {
     botEasy: "Easy",
     botNormal: "Normal",
     botHard: "Hard",
+    turnTimeLimitLabel: "Turn Time Limit (1 Min/Round)",
+    turnTimeLimitHint: "Exceeding 1 minute skips the player for that round",
+    turnTimeLimitBadge: "60s/Turn",
   },
 } as const;
 

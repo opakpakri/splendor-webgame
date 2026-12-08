@@ -6,13 +6,16 @@ import (
 	"time"
 )
 
-// NewRoom membuat room baru dalam fase LOBBY dengan target poin menang (15-50), maks pemain (2-8), dan opsi sembunyikan chip lawan.
-func NewRoom(code string, targetPoints, maxPlayers int, hideOpponentChips bool) *Room {
+// NewRoom membuat room baru dalam fase LOBBY dengan target poin menang (15-50), maks pemain (2-8), sembunyikan chip lawan, dan batas waktu giliran (detik, 0 = tanpa batas).
+func NewRoom(code string, targetPoints, maxPlayers int, hideOpponentChips bool, turnTimeLimitSec int) *Room {
 	if targetPoints < 15 || targetPoints > 50 {
 		targetPoints = 15
 	}
 	if maxPlayers < 2 || maxPlayers > 8 {
 		maxPlayers = 4
+	}
+	if turnTimeLimitSec < 0 {
+		turnTimeLimitSec = 0
 	}
 	return &Room{
 		Code:              code,
@@ -20,6 +23,7 @@ func NewRoom(code string, targetPoints, maxPlayers int, hideOpponentChips bool) 
 		TargetPoints:      targetPoints,
 		MaxPlayers:        maxPlayers,
 		HideOpponentChips: hideOpponentChips,
+		TurnTimeLimitSec:  turnTimeLimitSec,
 		TerminateVotes:    make([]string, 0),
 		Players:           make([]*Player, 0, maxPlayers),
 		Bank:          NewGemSet(),

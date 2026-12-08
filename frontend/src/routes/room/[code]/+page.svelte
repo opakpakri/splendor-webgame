@@ -239,6 +239,13 @@
 		const end = room.phase === 'FINISHED' && room.finished_at ? room.finished_at : nowSec;
 		return Math.max(0, end - room.started_at);
 	});
+	const turnRemainingSec = $derived.by(() => {
+		if (!room || !room.turn_time_limit_sec || room.phase === 'LOBBY' || room.phase === 'FINISHED') {
+			return null;
+		}
+		if (!room.turn_started_at) return room.turn_time_limit_sec;
+		return Math.max(0, room.turn_time_limit_sec - Math.max(0, nowSec - room.turn_started_at));
+	});
 
 	const winner = $derived(room?.players.find((p) => p.id === room.winner_id));
 	const terminateVotes = $derived(room?.terminate_votes || []);
@@ -313,6 +320,11 @@
 						{#if room.hide_opponent_chips}
 							<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 whitespace-nowrap">
 								{$t.hiddenChipsBadge}
+							</span>
+						{/if}
+						{#if room.turn_time_limit_sec}
+							<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 tabular-nums whitespace-nowrap">
+								⏱ {$t.turnTimeLimitBadge}
 							</span>
 						{/if}
 					</div>
@@ -464,6 +476,18 @@
 					<span class="px-2.5 py-1 rounded-full bg-[#0B1B15] border border-white/15 text-zinc-200 text-[11px] sm:text-xs font-semibold tabular-nums whitespace-nowrap">
 						{$t.roundLabel} {room.round || 1}
 					</span>
+
+					{#if turnRemainingSec !== null}
+						<span
+							class="px-2.5 py-1 rounded-full border text-[11px] sm:text-xs font-bold tabular-nums whitespace-nowrap
+							{turnRemainingSec <= 10
+								? 'bg-red-950/80 border-red-400/70 text-red-200 animate-pulse'
+								: 'bg-[#0B1B15] border-sky-400/35 text-sky-300'}"
+							title={$t.turnTimeLimitLabel}
+						>
+							⏱ {formatDuration(turnRemainingSec)}
+						</span>
+					{/if}
 
 					{#if room.phase === 'FINAL_ROUND'}
 						<span class="hidden md:inline text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold whitespace-nowrap">

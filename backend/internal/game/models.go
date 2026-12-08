@@ -112,6 +112,7 @@ type Room struct {
 	TargetPoints      int          `json:"target_points"`
 	MaxPlayers        int          `json:"max_players"`
 	HideOpponentChips bool         `json:"hide_opponent_chips"`
+	TurnTimeLimitSec  int          `json:"turn_time_limit_sec"`
 	TerminateVotes    []string     `json:"terminate_votes"`
 	Players        []*Player    `json:"players"`
 	TurnIndex     int          `json:"turn_index"`
