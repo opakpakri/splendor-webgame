@@ -190,7 +190,7 @@
 	</div>
 
 	<!-- Panel MOVES & CHAT (Tab) -->
-	<div class="flex-1 min-h-[190px] flex flex-col bg-[#0B1B15]/85 border border-white/10 rounded-xl p-3 overflow-hidden shadow">
+	<div class="h-[240px] lg:h-auto lg:flex-1 lg:min-h-0 flex flex-col bg-[#0B1B15]/85 border border-white/10 rounded-xl p-3 overflow-hidden shadow">
 		<div class="flex items-center gap-1.5 border-b border-white/10 pb-2 mb-2 shrink-0">
 			<button
 				type="button"
