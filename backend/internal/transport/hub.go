@@ -126,11 +126,24 @@ func (h *Hub) JoinOrReconnect(rs *RoomSession, client *Client, username, session
 		rs.Room.AddLog(fmt.Sprintf("%s bergabung ke lobby", player.Username))
 	}
 	rs.Room.LastUpdatedAt = time.Now().Unix()
-	rs.Room.Mu.Unlock()
 
+	var staleClients []*Client
 	rs.Mu.Lock()
+	for existing := range rs.Clients {
+		if existing != client && existing.sessionToken == sessionToken {
+			staleClients = append(staleClients, existing)
+			delete(rs.Clients, existing)
+		}
+	}
 	rs.Clients[client] = true
 	rs.Mu.Unlock()
+	rs.Room.Mu.Unlock()
+
+	for _, stale := range staleClients {
+		if stale.conn != nil {
+			_ = stale.conn.Close()
+		}
+	}
 
 	client.roomSession = rs
 	client.sessionToken = sessionToken
@@ -146,17 +159,23 @@ func (h *Hub) RemoveClient(client *Client) {
 		return
 	}
 
+	rs.Room.Mu.Lock()
 	rs.Mu.Lock()
 	delete(rs.Clients, client)
-	rs.Mu.Unlock()
-
-	rs.Room.Mu.Lock()
-	for _, p := range rs.Room.Players {
-		if p.SessionToken == client.sessionToken {
-			p.Connected = false
+	stillConnected := false
+	for other := range rs.Clients {
+		if other.sessionToken == client.sessionToken {
+			stillConnected = true
 			break
 		}
 	}
+	for _, p := range rs.Room.Players {
+		if p.SessionToken == client.sessionToken {
+			p.Connected = stillConnected
+			break
+		}
+	}
+	rs.Mu.Unlock()
 	rs.Room.LastUpdatedAt = time.Now().Unix()
 	rs.Room.Mu.Unlock()
 
