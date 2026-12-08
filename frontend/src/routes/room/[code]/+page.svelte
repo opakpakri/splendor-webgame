@@ -306,6 +306,11 @@
 						<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 tabular-nums whitespace-nowrap">
 							{$t.targetBadge}: {room.target_points || 15} {$t.ptsLabel}
 						</span>
+						{#if room.hide_opponent_chips}
+							<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 whitespace-nowrap">
+								{$t.hiddenChipsBadge}
+							</span>
+						{/if}
 					</div>
 				</div>
 				<div class="flex items-center justify-between sm:justify-end gap-2">
@@ -630,6 +635,7 @@
 							phase={room.phase}
 							turnStartedAt={room.turn_started_at || 0}
 							{nowSec}
+							hideChips={room.hide_opponent_chips}
 						/>
 					</div>
 					<div class="hidden lg:block">

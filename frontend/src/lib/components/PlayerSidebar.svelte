@@ -19,9 +19,19 @@
 		phase: RoomPhase;
 		turnStartedAt?: number;
 		nowSec: number;
+		hideChips?: boolean;
 	}
 
-	let { players, turnIndex, myPlayerID, logs, phase, turnStartedAt = 0, nowSec }: Props = $props();
+	let {
+		players,
+		turnIndex,
+		myPlayerID,
+		logs,
+		phase,
+		turnStartedAt = 0,
+		nowSec,
+		hideChips = false
+	}: Props = $props();
 
 	function formatTime(sec: number): string {
 		const s = Math.max(0, Math.floor(sec));
@@ -61,7 +71,7 @@
 				class="rounded-xl border px-3 py-2.5 transition-colors bg-[#0B1B15]/85 shadow
 				{isTurn ? 'border-amber-400/70 ring-1 ring-amber-400/25' : 'border-white/10'}"
 			>
-				<div class="flex items-center justify-between gap-2 {isTurn || player.reserved_count > 0 || (player.nobles?.length || 0) > 0 ? 'mb-1' : 'mb-2'}">
+				<div class="flex items-center justify-between gap-2 {!hideChips && (isTurn || player.reserved_count > 0 || (player.nobles?.length || 0) > 0) ? 'mb-1' : hideChips && (isTurn || (player.nobles?.length || 0) > 0) ? 'mb-1' : hideChips ? '' : 'mb-2'}">
 					<div class="flex items-center gap-1.5 min-w-0">
 						<span
 							class="w-2 h-2 rounded-full shrink-0 {player.connected ? 'bg-emerald-400' : 'bg-zinc-600'}"
@@ -78,14 +88,14 @@
 					</div>
 				</div>
 
-				{#if isTurn || player.reserved_count > 0 || (player.nobles?.length || 0) > 0}
-					<div class="flex flex-wrap items-center gap-1.5 mb-2">
+				{#if isTurn || (!hideChips && player.reserved_count > 0) || (player.nobles?.length || 0) > 0}
+					<div class="flex flex-wrap items-center gap-1.5 {hideChips ? '' : 'mb-2'}">
 						{#if isTurn}
 							<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold whitespace-nowrap">
 								{$t.turnTag}
 							</span>
 						{/if}
-						{#if player.reserved_count > 0}
+						{#if !hideChips && player.reserved_count > 0}
 							<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-zinc-300 tabular-nums whitespace-nowrap">
 								Res {player.reserved_count}
 							</span>
@@ -102,39 +112,41 @@
 					</div>
 				{/if}
 
-				<!-- Baris 5 Kartu Diskon (sejajar 6 kolom dengan token di bawah) -->
-				<div class="grid grid-cols-6 gap-1.5 w-fit mb-1.5">
-					{#each STANDARD_GEMS as gem}
-						{@const bon = player.bonuses[gem] || 0}
-						<div
-							class="w-8 h-8 rounded-md border flex flex-col items-center justify-center text-xs font-bold tabular-nums
-							{bon > 0
-								? `${GEM_META[gem].bg} ${GEM_META[gem].text} ${GEM_META[gem].border}`
-								: 'bg-[#08130F] border-white/15 text-zinc-400'}"
-							title="{GEM_META[gem].label}: {bon} diskon"
-						>
-							<GemIcon {gem} size={10} class="opacity-80" />
-							<span class="leading-none mt-0.5">{bon}</span>
-						</div>
-					{/each}
-					<div class="w-8 h-8" aria-hidden="true"></div>
-				</div>
+				{#if !hideChips}
+					<!-- Baris 5 Kartu Diskon (sejajar 6 kolom dengan token di bawah) -->
+					<div class="grid grid-cols-6 gap-1.5 w-fit mb-1.5">
+						{#each STANDARD_GEMS as gem}
+							{@const bon = player.bonuses[gem] || 0}
+							<div
+								class="w-8 h-8 rounded-md border flex flex-col items-center justify-center text-xs font-bold tabular-nums
+								{bon > 0
+									? `${GEM_META[gem].bg} ${GEM_META[gem].text} ${GEM_META[gem].border}`
+									: 'bg-[#08130F] border-white/15 text-zinc-400'}"
+								title="{GEM_META[gem].label}: {bon} diskon"
+							>
+								<GemIcon {gem} size={10} class="opacity-80" />
+								<span class="leading-none mt-0.5">{bon}</span>
+							</div>
+						{/each}
+						<div class="w-8 h-8" aria-hidden="true"></div>
+					</div>
 
-				<!-- Baris 6 Token Lingkaran (sejajar tepat di bawah kotak warna di atas) -->
-				<div class="grid grid-cols-6 gap-1.5 w-fit">
-					{#each ALL_GEMS as gem}
-						{@const tok = player.tokens[gem] || 0}
-						<div
-							class="w-8 h-7 rounded-full border flex items-center justify-center text-xs font-bold tabular-nums
-							{tok > 0
-								? `${GEM_META[gem].bg} ${GEM_META[gem].text} ${GEM_META[gem].border}`
-								: 'bg-[#08130F] border-white/15 text-zinc-500'}"
-							title="{GEM_META[gem].label}: {tok} token"
-						>
-							{tok}
-						</div>
-					{/each}
-				</div>
+					<!-- Baris 6 Token Lingkaran (sejajar tepat di bawah kotak warna di atas) -->
+					<div class="grid grid-cols-6 gap-1.5 w-fit">
+						{#each ALL_GEMS as gem}
+							{@const tok = player.tokens[gem] || 0}
+							<div
+								class="w-8 h-7 rounded-full border flex items-center justify-center text-xs font-bold tabular-nums
+								{tok > 0
+									? `${GEM_META[gem].bg} ${GEM_META[gem].text} ${GEM_META[gem].border}`
+									: 'bg-[#08130F] border-white/15 text-zinc-500'}"
+								title="{GEM_META[gem].label}: {tok} token"
+							>
+								{tok}
+							</div>
+						{/each}
+					</div>
+				{/if}
 			</div>
 		{/each}
 	</div>

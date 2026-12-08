@@ -4,7 +4,7 @@ import "testing"
 
 func setupTestRoom(t *testing.T, playerCount int) (*Room, []string) {
 	t.Helper()
-	r := NewRoom("TST-123", 15, 4)
+	r := NewRoom("TST-123", 15, 4, false)
 	tokens := make([]string, playerCount)
 	for i := 0; i < playerCount; i++ {
 		tok := "sess-" + string(rune('a'+i))
@@ -119,7 +119,7 @@ func TestReserveAndBuyWithGold(t *testing.T) {
 }
 
 func TestScaledDeckForHighTargetPoints(t *testing.T) {
-	r := NewRoom("TST-50P", 50, 4)
+	r := NewRoom("TST-50P", 50, 4, false)
 	for i := 0; i < 4; i++ {
 		r.Players = append(r.Players, &Player{
 			SessionToken: "s" + string(rune('1'+i)),
@@ -146,7 +146,7 @@ func TestScaledDeckForHighTargetPoints(t *testing.T) {
 }
 
 func TestSixPlayersScalingAndTerminateVote(t *testing.T) {
-	r := NewRoom("TST-6P", 15, 6)
+	r := NewRoom("TST-6P", 15, 6, true)
 	for i := 0; i < 6; i++ {
 		r.Players = append(r.Players, &Player{
 			SessionToken: "s" + string(rune('1'+i)),

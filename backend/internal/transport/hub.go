@@ -49,7 +49,7 @@ func generateRoomCode() string {
 }
 
 // CreateRoom membuat room baru dengan kode unik 6 karakter (format XXX-XXX).
-func (h *Hub) CreateRoom(targetPoints, maxPlayers int) string {
+func (h *Hub) CreateRoom(targetPoints, maxPlayers int, hideOpponentChips bool) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -62,7 +62,7 @@ func (h *Hub) CreateRoom(targetPoints, maxPlayers int) string {
 	}
 
 	h.rooms[code] = &RoomSession{
-		Room:    game.NewRoom(code, targetPoints, maxPlayers),
+		Room:    game.NewRoom(code, targetPoints, maxPlayers, hideOpponentChips),
 		Clients: make(map[*Client]bool),
 	}
 	return code

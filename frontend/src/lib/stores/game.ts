@@ -42,6 +42,7 @@ export interface Room {
 	phase: RoomPhase;
 	target_points: number;
 	max_players: number;
+	hide_opponent_chips: boolean;
 	terminate_votes: string[];
 	players: Player[];
 	turn_index: number;

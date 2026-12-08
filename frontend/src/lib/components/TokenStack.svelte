@@ -107,11 +107,11 @@
 					title={gem === 'gold'
 						? $t.goldHint
 						: `${$t.gems[gem]} (${$t.stockLabel}: ${stock})`}
-					class="relative aspect-square rounded-full border-[3px] flex items-center justify-center transition-all duration-100 shadow-md
+					class="relative aspect-square rounded-full border-[3px] flex items-center justify-center transition-all duration-200 ease-out shadow-md
 					{GEM_META[gem].bg} {GEM_META[gem].border}
-					{stagedCount > 0 ? 'ring-2 ring-amber-400 scale-105' : ''}
+					{stagedCount > 0 ? 'ring-2 ring-amber-400 -translate-y-1 scale-105 shadow-[0_8px_16px_rgba(251,191,36,0.28)]' : ''}
 					{clickable
-						? 'cursor-pointer hover:scale-105 active:scale-95'
+						? 'cursor-pointer hover:-translate-y-1.5 hover:scale-105 hover:shadow-[0_10px_18px_rgba(0,0,0,0.6)] active:translate-y-0 active:scale-95'
 						: 'opacity-70 cursor-default'}"
 				>
 					<span

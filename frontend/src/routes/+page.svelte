@@ -9,6 +9,7 @@
 	let username = $state('');
 	let targetPoints = $state(15);
 	let maxPlayers = $state(4);
+	let hideOpponentChips = $state(false);
 	let roomCodeInput = $state('');
 	let creating = $state(false);
 	let joining = $state(false);
@@ -39,7 +40,11 @@
 			const res = await fetch('/api/rooms', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ target_points: clampedTarget, max_players: clampedPlayers })
+				body: JSON.stringify({
+					target_points: clampedTarget,
+					max_players: clampedPlayers,
+					hide_opponent_chips: hideOpponentChips
+				})
 			});
 			if (!res.ok) throw new Error($t.errCreateRoom);
 			const data = await res.json();
@@ -185,6 +190,21 @@
 				/>
 			</div>
 		</div>
+
+		<!-- Opsi Sembunyikan Chip Lawan -->
+		<label
+			class="mb-5 flex items-center justify-between gap-3 rounded-xl bg-[#07120E] border border-white/15 px-3.5 py-2.5 cursor-pointer hover:border-amber-400/40 transition select-none"
+		>
+			<div class="min-w-0">
+				<div class="text-xs font-semibold text-[#F4F4F0]">{$t.hideChipsLabel}</div>
+				<div class="text-[11px] text-zinc-400 leading-snug">{$t.hideChipsHint}</div>
+			</div>
+			<input
+				type="checkbox"
+				bind:checked={hideOpponentChips}
+				class="w-4 h-4 accent-amber-400 rounded shrink-0 cursor-pointer"
+			/>
+		</label>
 
 		<!-- Buat Room Baru -->
 		<button
