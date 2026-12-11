@@ -9,6 +9,7 @@ import (
 	"path"
 	"strings"
 
+	"splendor/internal/game"
 	"splendor/internal/transport"
 	"splendor/internal/webui"
 )
@@ -30,24 +31,40 @@ func main() {
 	hub := transport.NewHub()
 	mux := http.NewServeMux()
 
-	// Create room endpoint
+	// List / Create room endpoint
 	mux.HandleFunc("/api/rooms", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
+		switch r.Method {
+		case http.MethodGet:
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"rooms": hub.ListRooms(),
+			})
+		case http.MethodPost:
+			var req struct {
+				TargetPoints      int    `json:"target_points"`
+				MaxPlayers        int    `json:"max_players"`
+				HideOpponentChips bool   `json:"hide_opponent_chips"`
+				TurnTimeLimitSec  int    `json:"turn_time_limit_sec"`
+				Password          string `json:"password"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			cleanPw, err := game.ValidateNumericPassword(req.Password)
+			if err != nil {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]string{
+					"error": err.Error(),
+				})
+				return
+			}
+			code := hub.CreateRoom(req.TargetPoints, req.MaxPlayers, req.HideOpponentChips, req.TurnTimeLimitSec, cleanPw)
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]string{
+				"room_code": code,
+			})
+		default:
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-			return
 		}
-		var req struct {
-			TargetPoints      int  `json:"target_points"`
-			MaxPlayers        int  `json:"max_players"`
-			HideOpponentChips bool `json:"hide_opponent_chips"`
-			TurnTimeLimitSec  int  `json:"turn_time_limit_sec"`
-		}
-		_ = json.NewDecoder(r.Body).Decode(&req)
-		code := hub.CreateRoom(req.TargetPoints, req.MaxPlayers, req.HideOpponentChips, req.TurnTimeLimitSec)
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{
-			"room_code": code,
-		})
 	})
 
 	// Check room exists endpoint
@@ -65,6 +82,8 @@ func main() {
 		rs.Room.Mu.RLock()
 		phase := rs.Room.Phase
 		count := len(rs.Room.Players)
+		maxPlayers := rs.Room.MaxPlayers
+		hasPassword := rs.Room.HasPassword
 		rs.Room.Mu.RUnlock()
 
 		w.Header().Set("Content-Type", "application/json")
@@ -72,6 +91,8 @@ func main() {
 			"room_code":    rs.Room.Code,
 			"phase":        phase,
 			"player_count": count,
+			"max_players":  maxPlayers,
+			"has_password": hasPassword,
 		})
 	})
 

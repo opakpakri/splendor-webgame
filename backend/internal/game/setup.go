@@ -3,11 +3,12 @@ package game
 import (
 	"fmt"
 	"math/rand/v2"
+	"strings"
 	"time"
 )
 
-// NewRoom membuat room baru dalam fase LOBBY dengan target poin menang (15-50), maks pemain (2-8), sembunyikan chip lawan, dan batas waktu giliran (detik, 0 = tanpa batas).
-func NewRoom(code string, targetPoints, maxPlayers int, hideOpponentChips bool, turnTimeLimitSec int) *Room {
+// NewRoom membuat room baru dalam fase LOBBY dengan target poin menang (15-50), maks pemain (2-8), sembunyikan chip lawan, batas waktu giliran (detik, 0 = tanpa batas), dan password opsional.
+func NewRoom(code string, targetPoints, maxPlayers int, hideOpponentChips bool, turnTimeLimitSec int, password string) *Room {
 	if targetPoints < 15 || targetPoints > 50 {
 		targetPoints = 15
 	}
@@ -17,6 +18,7 @@ func NewRoom(code string, targetPoints, maxPlayers int, hideOpponentChips bool, 
 	if turnTimeLimitSec < 0 {
 		turnTimeLimitSec = 0
 	}
+	cleanPassword := sanitizeNumericPassword(password)
 	return &Room{
 		Code:              code,
 		Phase:             PhaseLobby,
@@ -24,7 +26,10 @@ func NewRoom(code string, targetPoints, maxPlayers int, hideOpponentChips bool, 
 		MaxPlayers:        maxPlayers,
 		HideOpponentChips: hideOpponentChips,
 		TurnTimeLimitSec:  turnTimeLimitSec,
-		TerminateVotes:    make([]string, 0),
+		Password:          cleanPassword,
+		HasPassword:            cleanPassword != "",
+		TerminateVotes:         make([]string, 0),
+		TerminateVoteCooldowns: make(map[string]int64),
 		Players:           make([]*Player, 0, maxPlayers),
 		Bank:          NewGemSet(),
 		Nobles:        make([]Noble, 0),
@@ -35,6 +40,36 @@ func NewRoom(code string, targetPoints, maxPlayers int, hideOpponentChips bool, 
 		Chats:         make([]ChatMessage, 0),
 		LastUpdatedAt: time.Now().Unix(),
 	}
+}
+
+// ValidateNumericPassword memastikan password hanya berisi angka 0-9 maksimal 6 digit (atau kosong).
+func ValidateNumericPassword(raw string) (string, error) {
+	clean := strings.TrimSpace(raw)
+	if clean == "" {
+		return "", nil
+	}
+	if len(clean) > 6 {
+		return "", fmt.Errorf("password maksimal 6 digit angka")
+	}
+	for _, ch := range clean {
+		if ch < '0' || ch > '9' {
+			return "", fmt.Errorf("password hanya boleh berisi angka (0-9)")
+		}
+	}
+	return clean, nil
+}
+
+func sanitizeNumericPassword(raw string) string {
+	var b strings.Builder
+	for _, ch := range strings.TrimSpace(raw) {
+		if ch >= '0' && ch <= '9' {
+			b.WriteRune(ch)
+			if b.Len() >= 6 {
+				break
+			}
+		}
+	}
+	return b.String()
 }
 
 // AddLog menambahkan pesan log terbaru (maksimal 50 entri terakhir).
@@ -219,6 +254,9 @@ func (r *Room) StartGame(senderSessionToken string) error {
 	r.WinnerID = ""
 	r.WasFinalRound = false
 	r.TerminateVotes = make([]string, 0)
+	r.TerminateVoteExpiresAt = 0
+	r.TerminateVoteInitiatorID = ""
+	r.TerminateVoteCooldowns = make(map[string]int64)
 	r.StartedAt = now
 	r.FinishedAt = 0
 	r.TurnStartedAt = now

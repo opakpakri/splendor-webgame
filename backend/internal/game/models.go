@@ -113,7 +113,12 @@ type Room struct {
 	MaxPlayers        int          `json:"max_players"`
 	HideOpponentChips bool         `json:"hide_opponent_chips"`
 	TurnTimeLimitSec  int          `json:"turn_time_limit_sec"`
-	TerminateVotes    []string     `json:"terminate_votes"`
+	Password          string       `json:"-"`
+	HasPassword                bool             `json:"has_password"`
+	TerminateVotes             []string         `json:"terminate_votes"`
+	TerminateVoteExpiresAt     int64            `json:"terminate_vote_expires_at,omitempty"`
+	TerminateVoteCooldowns     map[string]int64 `json:"terminate_vote_cooldowns,omitempty"`
+	TerminateVoteInitiatorID   string           `json:"-"`
 	Players        []*Player    `json:"players"`
 	TurnIndex     int          `json:"turn_index"`
 	Round         int          `json:"round"`

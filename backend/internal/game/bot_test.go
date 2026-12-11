@@ -3,7 +3,7 @@ package game
 import "testing"
 
 func TestAddRemoveBotAndAutonomousTurns(t *testing.T) {
-	r := NewRoom("BOT-123", 15, 4, false, 0)
+	r := NewRoom("BOT-123", 15, 4, false, 0, "")
 	r.Players = append(r.Players, &Player{
 		SessionToken: "human-1",
 		ID:           "p1",

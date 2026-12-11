@@ -20,6 +20,7 @@
 		connectAndJoin,
 		disconnect,
 		startGame,
+		leaveRoom,
 		addBot,
 		removeBot,
 		takeTokens,
@@ -30,6 +31,8 @@
 		sendChat,
 		getSavedUsername,
 		saveUsername,
+		getSavedRoomPassword,
+		saveRoomPassword,
 		STANDARD_GEMS,
 		GEM_META
 	} from '$lib/stores/game';
@@ -38,6 +41,7 @@
 	let botDifficulty = $state<'easy' | 'normal' | 'hard'>('normal');
 
 	let usernamePrompt = $state('');
+	let passwordPrompt = $state('');
 	let needsUsername = $state(false);
 	let copied = $state(false);
 
@@ -133,8 +137,9 @@
 
 	onMount(() => {
 		const saved = getSavedUsername();
+		passwordPrompt = getSavedRoomPassword(roomCode);
 		if (saved) {
-			connectAndJoin(roomCode, saved);
+			connectAndJoin(roomCode, saved, passwordPrompt);
 		} else {
 			needsUsername = true;
 		}
@@ -161,7 +166,23 @@
 		if (!clean) return;
 		saveUsername(clean);
 		needsUsername = false;
-		connectAndJoin(roomCode, clean);
+		connectAndJoin(roomCode, clean, passwordPrompt);
+	}
+
+	function handleRetryPassword(e: SubmitEvent) {
+		e.preventDefault();
+		const cleanName = (getSavedUsername() || usernamePrompt).trim();
+		if (!cleanName) {
+			needsUsername = true;
+			return;
+		}
+		connectAndJoin(roomCode, cleanName, passwordPrompt);
+	}
+
+	function handleLeaveRoom() {
+		saveRoomPassword(roomCode, '');
+		leaveRoom();
+		goto('/');
 	}
 
 	function copyRoomLink() {
@@ -253,6 +274,14 @@
 	const isVoteActive = $derived(
 		Boolean(room && room.phase !== 'LOBBY' && room.phase !== 'FINISHED' && terminateVotes.length > 0)
 	);
+	const voteRemainingSec = $derived(
+		room?.terminate_vote_expires_at ? Math.max(0, room.terminate_vote_expires_at - nowSec) : 0
+	);
+	const voteCooldownSec = $derived.by(() => {
+		const myId = $gameStore.myPlayerID;
+		const until = myId && room?.terminate_vote_cooldowns ? room.terminate_vote_cooldowns[myId] : 0;
+		return until ? Math.max(0, until - nowSec) : 0;
+	});
 </script>
 
 <svelte:head>
@@ -279,6 +308,20 @@
 				placeholder={$t.yourNamePlaceholder}
 				class="w-full rounded-lg bg-[#07120E] border border-white/15 px-3.5 py-2.5 text-sm text-[#F4F4F0] mb-3 focus:outline-none focus:border-amber-400"
 			/>
+			<input
+				type="password"
+				inputmode="numeric"
+				pattern="[0-9]*"
+				maxlength={6}
+				value={passwordPrompt}
+				oninput={(e) => {
+					const clean = e.currentTarget.value.replace(/\D/g, '').slice(0, 6);
+					e.currentTarget.value = clean;
+					passwordPrompt = clean;
+				}}
+				placeholder={$t.roomPasswordJoinPlaceholder}
+				class="w-full rounded-lg bg-[#07120E] border border-white/15 px-3.5 py-2.5 text-sm tracking-widest text-[#F4F4F0] placeholder:tracking-normal mb-3 focus:outline-none focus:border-amber-400"
+			/>
 			<button
 				type="submit"
 				class="w-full rounded-lg bg-gradient-to-b from-[#E5C158] to-[#B89027] hover:brightness-110 text-[#121814] font-bold text-sm py-2.5 transition cursor-pointer"
@@ -290,8 +333,37 @@
 {:else if !room}
 	<main class="min-h-screen tabletop-surface flex flex-col items-center justify-center p-4 gap-3">
 		{#if $gameStore.error}
-			<div class="bg-[#0B1B15]/95 border border-red-500/40 rounded-xl p-5 max-w-sm text-center">
-				<p class="text-sm text-red-200 mb-4">{$gameStore.error}</p>
+			{@const isPasswordPrompt = $gameStore.error.toLowerCase().includes('password')}
+			{@const isPasswordRequiredOnly = $gameStore.error.toLowerCase().includes('memerlukan password')}
+			<div class="bg-[#0B1B15]/95 border {isPasswordRequiredOnly ? 'border-amber-400/40' : 'border-red-500/40'} rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl">
+				{#if isPasswordPrompt}
+					<h2 class="font-display text-lg font-bold text-amber-300 mb-1">{$t.enterRoomPasswordTitle}</h2>
+					<p class="text-xs {isPasswordRequiredOnly ? 'text-zinc-300' : 'text-red-300'} mb-4">{$gameStore.error}</p>
+					<form onsubmit={handleRetryPassword} class="space-y-3 mb-3">
+						<input
+							type="password"
+							inputmode="numeric"
+							pattern="[0-9]*"
+							maxlength={6}
+							value={passwordPrompt}
+							oninput={(e) => {
+								const clean = e.currentTarget.value.replace(/\D/g, '').slice(0, 6);
+								e.currentTarget.value = clean;
+								passwordPrompt = clean;
+							}}
+							placeholder={$t.roomPasswordJoinPlaceholder}
+							class="w-full rounded-lg bg-[#07120E] border border-white/15 px-3.5 py-2.5 text-sm tracking-widest text-[#F4F4F0] placeholder:tracking-normal focus:outline-none focus:border-amber-400"
+						/>
+						<button
+							type="submit"
+							class="w-full rounded-lg bg-gradient-to-b from-[#E5C158] to-[#B89027] hover:brightness-110 text-[#121814] font-bold text-xs py-2.5 transition cursor-pointer"
+						>
+							{$t.enterTable}
+						</button>
+					</form>
+				{:else}
+					<p class="text-sm text-red-200 mb-4">{$gameStore.error}</p>
+				{/if}
 				<button
 					type="button"
 					onclick={() => goto('/')}
@@ -325,6 +397,11 @@
 						{#if room.turn_time_limit_sec}
 							<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 tabular-nums whitespace-nowrap">
 								⏱ {$t.turnTimeLimitBadge}
+							</span>
+						{/if}
+						{#if room.has_password}
+							<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-red-500/15 border border-red-400/35 text-red-200 whitespace-nowrap">
+								🔒 {$t.lockedBadge}
 							</span>
 						{/if}
 					</div>
@@ -411,7 +488,7 @@
 			<div class="flex items-center gap-2">
 				<button
 					type="button"
-					onclick={() => goto('/')}
+					onclick={handleLeaveRoom}
 					class="rounded-lg bg-[#07120E] hover:bg-white/10 border border-white/10 px-4 py-2.5 text-sm font-semibold text-zinc-300 transition cursor-pointer"
 				>
 					{$t.leave}
@@ -446,7 +523,7 @@
 					<span class="hidden sm:inline font-display font-bold tracking-[0.16em] text-amber-300 text-base">SPLENDOR</span>
 					<button
 						type="button"
-						onclick={() => goto('/')}
+						onclick={handleLeaveRoom}
 						class="sm:hidden text-[11px] px-2.5 py-1 rounded-md bg-red-950/60 border border-red-500/35 text-red-200 whitespace-nowrap cursor-pointer"
 					>
 						{$t.leave}
@@ -500,11 +577,12 @@
 				{#if room.phase !== 'FINISHED'}
 					<button
 						type="button"
+						disabled={voteCooldownSec > 0 && !isVoteActive}
 						onclick={() => voteTerminate(true)}
 						title={$t.voteTerminateTitle}
-						class="sm:hidden text-[11px] px-2.5 py-1 rounded-md bg-amber-950/60 border border-amber-500/35 text-amber-200 whitespace-nowrap cursor-pointer"
+						class="sm:hidden text-[11px] px-2.5 py-1 rounded-md bg-amber-950/60 border border-amber-500/35 text-amber-200 whitespace-nowrap tabular-nums cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 					>
-						{$t.endGameBtn}
+						{$t.endGameBtn}{voteCooldownSec > 0 && !isVoteActive ? ` (${voteCooldownSec}s)` : ''}
 					</button>
 				{:else}
 					<div class="sm:hidden w-10"></div>
@@ -559,16 +637,17 @@
 					{#if room.phase !== 'FINISHED'}
 						<button
 							type="button"
+							disabled={voteCooldownSec > 0 && !isVoteActive}
 							onclick={() => voteTerminate(true)}
 							title={$t.voteTerminateTitle}
-							class="hidden sm:inline-block text-xs px-2.5 py-1 rounded-md bg-amber-950/60 hover:bg-amber-900/70 border border-amber-500/35 text-amber-200 transition whitespace-nowrap cursor-pointer"
+							class="hidden sm:inline-block text-xs px-2.5 py-1 rounded-md bg-amber-950/60 hover:bg-amber-900/70 border border-amber-500/35 text-amber-200 transition whitespace-nowrap tabular-nums cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 						>
-							{$t.endGameBtn}
+							{$t.endGameBtn}{voteCooldownSec > 0 && !isVoteActive ? ` (${voteCooldownSec}s)` : ''}
 						</button>
 					{/if}
 					<button
 						type="button"
-						onclick={() => goto('/')}
+						onclick={handleLeaveRoom}
 						class="hidden sm:inline-block text-xs px-2.5 py-1 rounded-md bg-red-950/60 hover:bg-red-900/70 border border-red-500/35 text-red-200 transition cursor-pointer"
 					>
 						{$t.leave}
@@ -901,9 +980,16 @@
 				<h3 class="font-display text-lg font-extrabold text-amber-300 mb-1">
 					{$t.voteTerminateTitle}
 				</h3>
-				<p class="text-xs text-zinc-300 mb-4 tabular-nums">
-					{terminateVotes.length} / {room.players.length} {$t.agreeEnd}
-				</p>
+				<div class="flex items-center justify-center gap-2 mb-4">
+					<p class="text-xs text-zinc-300 tabular-nums">
+						{terminateVotes.length} / {room.players.length} {$t.agreeEnd}
+					</p>
+					{#if room.terminate_vote_expires_at}
+						<span class="px-2 py-0.5 rounded-full bg-red-500/20 border border-red-400/45 text-[11px] font-bold text-red-200 tabular-nums">
+							⏱ {voteRemainingSec}s
+						</span>
+					{/if}
+				</div>
 
 				<!-- Status tiap pemain -->
 				<div class="flex flex-wrap items-center justify-center gap-1.5 mb-5">
@@ -1040,7 +1126,7 @@
 
 				<button
 					type="button"
-					onclick={() => goto('/')}
+					onclick={handleLeaveRoom}
 					class="w-full rounded-lg bg-gradient-to-b from-[#E5C158] to-[#B89027] hover:brightness-110 text-[#121814] font-bold text-sm py-2.5 transition cursor-pointer"
 				>
 					{$t.backToMainLobby}

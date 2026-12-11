@@ -14,6 +14,7 @@ type JoinRoomPayload struct {
 	RoomCode     string `json:"room_code"`
 	Username     string `json:"username"`
 	SessionToken string `json:"session_token"`
+	Password     string `json:"password"`
 }
 
 type TakeTokensPayload struct {

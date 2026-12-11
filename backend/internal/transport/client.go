@@ -130,7 +130,7 @@ func (c *Client) handleMessage(env InboundMessage) {
 			c.SendError("Room tidak ditemukan")
 			return
 		}
-		if err := c.hub.JoinOrReconnect(rs, c, p.Username, p.SessionToken); err != nil {
+		if err := c.hub.JoinOrReconnect(rs, c, p.Username, p.SessionToken, p.Password); err != nil {
 			c.SendError(err.Error())
 		}
 		return
@@ -147,6 +147,9 @@ func (c *Client) handleMessage(env InboundMessage) {
 	switch env.Type {
 	case "START_GAME":
 		actionErr = rs.Room.StartGame(c.sessionToken)
+	case "LEAVE_ROOM":
+		c.hub.LeaveRoom(c)
+		return
 	case "ADD_BOT":
 		var p AddBotPayload
 		if err := json.Unmarshal(env.Payload, &p); err != nil {

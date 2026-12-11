@@ -53,7 +53,10 @@ export interface Room {
 	max_players: number;
 	hide_opponent_chips: boolean;
 	turn_time_limit_sec?: number;
+	has_password?: boolean;
 	terminate_votes: string[];
+	terminate_vote_expires_at?: number;
+	terminate_vote_cooldowns?: Record<string, number>;
 	players: Player[];
 	turn_index: number;
 	round: number;
@@ -178,12 +181,34 @@ export function saveUsername(username: string) {
 	}
 }
 
-export function connectAndJoin(roomCode: string, username: string) {
+export function getSavedRoomPassword(roomCode: string): string {
+	if (typeof window === 'undefined') return '';
+	return sessionStorage.getItem(`splendor_room_pw_${roomCode.toUpperCase().trim()}`) || '';
+}
+
+export function saveRoomPassword(roomCode: string, password: string) {
+	if (typeof window !== 'undefined') {
+		const key = `splendor_room_pw_${roomCode.toUpperCase().trim()}`;
+		const clean = password.trim();
+		if (clean) {
+			sessionStorage.setItem(key, clean);
+		} else {
+			sessionStorage.removeItem(key);
+		}
+	}
+}
+
+export function connectAndJoin(roomCode: string, username: string, password?: string) {
 	if (typeof window === 'undefined') return;
 	disconnect();
 
 	const sessionToken = getOrCreateSessionToken();
 	saveUsername(username);
+	const resolvedPassword =
+		password !== undefined ? password.trim() : getSavedRoomPassword(roomCode);
+	if (password !== undefined) {
+		saveRoomPassword(roomCode, resolvedPassword);
+	}
 
 	intentionalClose = false;
 	gameStore.update((s) => ({ ...s, connecting: true, disconnected: false, error: null }));
@@ -197,7 +222,8 @@ export function connectAndJoin(roomCode: string, username: string) {
 		sendRaw('JOIN_ROOM', {
 			room_code: roomCode.toUpperCase().trim(),
 			username: username.trim(),
-			session_token: sessionToken
+			session_token: sessionToken,
+			password: resolvedPassword
 		});
 	};
 
@@ -262,6 +288,13 @@ function sendRaw(type: string, payload: unknown) {
 
 export function startGame() {
 	sendRaw('START_GAME', {});
+}
+
+export function leaveRoom() {
+	if (ws && ws.readyState === WebSocket.OPEN) {
+		ws.send(JSON.stringify({ type: 'LEAVE_ROOM', payload: {} }));
+	}
+	disconnect();
 }
 
 export function addBot(difficulty: 'easy' | 'normal' | 'hard') {

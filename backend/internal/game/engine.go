@@ -387,11 +387,19 @@ func (r *Room) DiscardTokens(sessionToken string, tokens []GemColor) error {
 }
 
 // VoteTerminate memproses voting untuk mengakhiri permainan lebih awal.
+const (
+	terminateVoteDurationSec = 8
+	terminateVoteCooldownSec = 60
+)
+
+// VoteTerminate memproses voting untuk mengakhiri permainan lebih awal.
+// Durasi voting 8 detik dan memiliki cooldown 60 detik setelah voting gagal/dibatalkan.
 // Jika semua pemain setuju, permainan langsung selesai dan pemenang/peringkat dihitung.
 func (r *Room) VoteTerminate(sessionToken string, agree bool) error {
 	r.Mu.Lock()
 	defer r.Mu.Unlock()
-	r.LastUpdatedAt = time.Now().Unix()
+	now := time.Now().Unix()
+	r.LastUpdatedAt = now
 
 	if r.Phase != PhasePlaying && r.Phase != PhaseFinalRound && r.Phase != PhaseDiscardExcess {
 		return fmt.Errorf("voting hanya dapat dilakukan saat permainan berlangsung")
@@ -410,10 +418,43 @@ func (r *Room) VoteTerminate(sessionToken string, agree bool) error {
 
 	if !agree {
 		if len(r.TerminateVotes) > 0 {
+			if r.TerminateVoteCooldowns == nil {
+				r.TerminateVoteCooldowns = make(map[string]int64)
+			}
+			if r.TerminateVoteInitiatorID != "" {
+				r.TerminateVoteCooldowns[r.TerminateVoteInitiatorID] = now + terminateVoteCooldownSec
+			}
 			r.TerminateVotes = make([]string, 0)
+			r.TerminateVoteExpiresAt = 0
+			r.TerminateVoteInitiatorID = ""
 			r.AddLog(fmt.Sprintf("%s menolak mengakhiri permainan. Voting dibatalkan.", sender.Username))
 		}
 		return nil
+	}
+
+	// Cek apakah voting yang sedang berjalan sudah habis waktunya
+	if len(r.TerminateVotes) > 0 && r.TerminateVoteExpiresAt > 0 && now >= r.TerminateVoteExpiresAt {
+		if r.TerminateVoteCooldowns == nil {
+			r.TerminateVoteCooldowns = make(map[string]int64)
+		}
+		if r.TerminateVoteInitiatorID != "" {
+			r.TerminateVoteCooldowns[r.TerminateVoteInitiatorID] = now + terminateVoteCooldownSec
+		}
+		r.TerminateVotes = make([]string, 0)
+		r.TerminateVoteExpiresAt = 0
+		r.TerminateVoteInitiatorID = ""
+		r.AddLog("Waktu voting akhiri permainan habis (8 detik). Voting dibatalkan.")
+		return fmt.Errorf("waktu voting habis")
+	}
+
+	// Jika memulai voting baru, cek cooldown 1 menit khusus untuk pemain yang memulai
+	if len(r.TerminateVotes) == 0 {
+		if until, ok := r.TerminateVoteCooldowns[sender.ID]; ok && until > now {
+			remaining := until - now
+			return fmt.Errorf("voting Anda sedang cooldown, tunggu %d detik", remaining)
+		}
+		r.TerminateVoteInitiatorID = sender.ID
+		r.TerminateVoteExpiresAt = now + terminateVoteDurationSec
 	}
 
 	for _, id := range r.TerminateVotes {
@@ -444,7 +485,6 @@ func (r *Room) VoteTerminate(sessionToken string, agree bool) error {
 	}
 
 	if len(r.TerminateVotes) >= len(r.Players) {
-		now := time.Now().Unix()
 		if len(r.Players) > 0 && r.TurnStartedAt > 0 && now >= r.TurnStartedAt {
 			r.Players[r.TurnIndex].PlayTimeSec += now - r.TurnStartedAt
 		}
@@ -452,6 +492,9 @@ func (r *Room) VoteTerminate(sessionToken string, agree bool) error {
 		r.FinishedAt = now
 		r.WinnerID = DetermineWinner(r.Players)
 		r.TerminateVotes = make([]string, 0)
+		r.TerminateVoteExpiresAt = 0
+		r.TerminateVoteInitiatorID = ""
+		r.TerminateVoteCooldowns = make(map[string]int64)
 		for _, p := range r.Players {
 			if p.ID == r.WinnerID {
 				r.AddLog(fmt.Sprintf("Permainan diakhiri bersama! Pemenang: %s (%d poin)", p.Username, p.Score))
@@ -461,6 +504,145 @@ func (r *Room) VoteTerminate(sessionToken string, agree bool) error {
 	}
 
 	return nil
+}
+
+// ExpireTerminateVote membatalkan voting akhiri permainan jika melewati batas 8 detik dan memulai cooldown 60 detik untuk pemulai voting.
+func (r *Room) ExpireTerminateVote(expectedExpiresAt int64) (bool, error) {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+
+	if len(r.TerminateVotes) == 0 || r.TerminateVoteExpiresAt <= 0 || r.TerminateVoteExpiresAt != expectedExpiresAt {
+		return false, nil
+	}
+	now := time.Now().Unix()
+	if now < r.TerminateVoteExpiresAt {
+		return false, nil
+	}
+
+	if r.TerminateVoteCooldowns == nil {
+		r.TerminateVoteCooldowns = make(map[string]int64)
+	}
+	if r.TerminateVoteInitiatorID != "" {
+		r.TerminateVoteCooldowns[r.TerminateVoteInitiatorID] = now + terminateVoteCooldownSec
+	}
+	r.TerminateVotes = make([]string, 0)
+	r.TerminateVoteExpiresAt = 0
+	r.TerminateVoteInitiatorID = ""
+	r.LastUpdatedAt = now
+	r.AddLog("Waktu voting akhiri permainan habis (8 detik). Voting dibatalkan.")
+	return true, nil
+}
+
+// LeavePlayer menghapus pemain yang menekan tombol keluar secara eksplisit.
+// Mengembalikan true jika tidak ada pemain manusia tersisa di dalam room.
+func (r *Room) LeavePlayer(sessionToken string) bool {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+
+	idx := -1
+	for i, p := range r.Players {
+		if p.SessionToken == sessionToken {
+			idx = i
+			break
+		}
+	}
+	if idx == -1 {
+		return false
+	}
+
+	leaving := r.Players[idx]
+	r.Players = append(r.Players[:idx], r.Players[idx+1:]...)
+	now := time.Now().Unix()
+	r.LastUpdatedAt = now
+
+	humanCount := 0
+	for _, p := range r.Players {
+		if !p.IsBot {
+			humanCount++
+		}
+	}
+	if humanCount == 0 {
+		return true
+	}
+
+	if leaving.IsHost {
+		for _, p := range r.Players {
+			if !p.IsBot {
+				p.IsHost = true
+				r.AddLog(fmt.Sprintf("%s kini menjadi Host.", p.Username))
+				break
+			}
+		}
+	}
+
+	if r.Phase == PhaseLobby {
+		r.AddLog(fmt.Sprintf("%s keluar dari lobby", leaving.Username))
+		return false
+	}
+
+	if r.Phase == PhaseFinished {
+		return false
+	}
+
+	// Kembalikan token milik pemain yang keluar ke bank
+	for _, g := range AllGems {
+		if leaving.Tokens[g] > 0 {
+			r.Bank[g] += leaving.Tokens[g]
+			leaving.Tokens[g] = 0
+		}
+	}
+
+	// Hapus dari TerminateVotes jika ada
+	filteredVotes := make([]string, 0, len(r.TerminateVotes))
+	for _, id := range r.TerminateVotes {
+		if id != leaving.ID {
+			filteredVotes = append(filteredVotes, id)
+		}
+	}
+	r.TerminateVotes = filteredVotes
+
+	r.AddLog(fmt.Sprintf("%s keluar dari permainan", leaving.Username))
+
+	if len(r.Players) == 1 {
+		r.Phase = PhaseFinished
+		r.FinishedAt = now
+		r.WinnerID = r.Players[0].ID
+		r.AddLog(fmt.Sprintf("Permainan selesai! Pemenang: %s (%d poin)", r.Players[0].Username, r.Players[0].Score))
+		return false
+	}
+
+	if idx < r.TurnIndex {
+		r.TurnIndex--
+	} else if idx == r.TurnIndex {
+		if r.TurnIndex >= len(r.Players) {
+			r.TurnIndex = 0
+			if r.Phase == PhaseFinalRound || (r.Phase == PhaseDiscardExcess && r.WasFinalRound) {
+				r.Phase = PhaseFinished
+				r.FinishedAt = now
+				r.WinnerID = DetermineWinner(r.Players)
+				r.WasFinalRound = false
+				for _, p := range r.Players {
+					if p.ID == r.WinnerID {
+						r.AddLog(fmt.Sprintf("Permainan selesai! Pemenang: %s (%d poin)", p.Username, p.Score))
+						break
+					}
+				}
+				return false
+			}
+			r.Round++
+		}
+		if r.Phase == PhaseDiscardExcess {
+			if r.WasFinalRound {
+				r.Phase = PhaseFinalRound
+			} else {
+				r.Phase = PhasePlaying
+			}
+			r.WasFinalRound = false
+		}
+		r.TurnStartedAt = now
+	}
+
+	return false
 }
 
 // SendChat menambahkan pesan obrolan dari pemain ke dalam room.

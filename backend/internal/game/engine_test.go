@@ -4,7 +4,7 @@ import "testing"
 
 func setupTestRoom(t *testing.T, playerCount int) (*Room, []string) {
 	t.Helper()
-	r := NewRoom("TST-123", 15, 4, false, 0)
+	r := NewRoom("TST-123", 15, 4, false, 0, "")
 	tokens := make([]string, playerCount)
 	for i := 0; i < playerCount; i++ {
 		tok := "sess-" + string(rune('a'+i))
@@ -119,7 +119,7 @@ func TestReserveAndBuyWithGold(t *testing.T) {
 }
 
 func TestScaledDeckForHighTargetPoints(t *testing.T) {
-	r := NewRoom("TST-50P", 50, 4, false, 0)
+	r := NewRoom("TST-50P", 50, 4, false, 0, "")
 	for i := 0; i < 4; i++ {
 		r.Players = append(r.Players, &Player{
 			SessionToken: "s" + string(rune('1'+i)),
@@ -146,7 +146,7 @@ func TestScaledDeckForHighTargetPoints(t *testing.T) {
 }
 
 func TestSixPlayersScalingAndTerminateVote(t *testing.T) {
-	r := NewRoom("TST-6P", 15, 6, true, 0)
+	r := NewRoom("TST-6P", 15, 6, true, 0, "")
 	for i := 0; i < 6; i++ {
 		r.Players = append(r.Players, &Player{
 			SessionToken: "s" + string(rune('1'+i)),
@@ -185,6 +185,9 @@ func TestSixPlayersScalingAndTerminateVote(t *testing.T) {
 		t.Fatalf("expected votes cleared and still playing")
 	}
 
+	// Lewati cooldown agar test bisa melanjutkan simulasi voting bulat
+	r.TerminateVoteCooldowns = make(map[string]int64)
+
 	// All 6 vote yes -> PhaseFinished
 	r.Players[2].Score = 9
 	for i := 0; i < 6; i++ {
@@ -198,7 +201,7 @@ func TestSixPlayersScalingAndTerminateVote(t *testing.T) {
 }
 
 func TestSkipTimedOutTurn(t *testing.T) {
-	r := NewRoom("TIM-001", 15, 2, false, 60)
+	r := NewRoom("TIM-001", 15, 2, false, 60, "")
 	r.Players = append(r.Players,
 		&Player{SessionToken: "s1", ID: "p1", Username: "A", IsHost: true, Connected: true, Tokens: NewGemSet(), Bonuses: NewGemSet()},
 		&Player{SessionToken: "s2", ID: "p2", Username: "B", Connected: true, Tokens: NewGemSet(), Bonuses: NewGemSet()},
@@ -222,5 +225,53 @@ func TestSkipTimedOutTurn(t *testing.T) {
 	}
 	if r.TurnIndex == firstTurnIdx {
 		t.Fatalf("expected TurnIndex to advance after skip")
+	}
+}
+
+func TestVoteTerminateDurationAndCooldown(t *testing.T) {
+	r := NewRoom("VOT-001", 15, 2, false, 0, "")
+	r.Players = append(r.Players,
+		&Player{SessionToken: "s1", ID: "p1", Username: "A", IsHost: true, Connected: true, Tokens: NewGemSet(), Bonuses: NewGemSet()},
+		&Player{SessionToken: "s2", ID: "p2", Username: "B", Connected: true, Tokens: NewGemSet(), Bonuses: NewGemSet()},
+	)
+	if err := r.StartGame("s1"); err != nil {
+		t.Fatalf("StartGame failed: %v", err)
+	}
+
+	if err := r.VoteTerminate("s1", true); err != nil {
+		t.Fatalf("first VoteTerminate failed: %v", err)
+	}
+	if r.TerminateVoteExpiresAt == 0 {
+		t.Fatalf("expected TerminateVoteExpiresAt to be set")
+	}
+
+	// Simulasikan waktu habis 8 detik
+	r.TerminateVoteExpiresAt -= 9
+	expired, err := r.ExpireTerminateVote(r.TerminateVoteExpiresAt)
+	if err != nil || !expired {
+		t.Fatalf("expected vote to expire, got expired=%v err=%v", expired, err)
+	}
+	if len(r.TerminateVotes) != 0 || r.TerminateVoteCooldowns["p1"] == 0 {
+		t.Fatalf("expected votes cleared and initiator cooldown set")
+	}
+
+	// Spam vote dari user1 saat cooldown harus ditolak
+	if err := r.VoteTerminate("s1", true); err == nil {
+		t.Fatalf("expected VoteTerminate by initiator to fail during 60s cooldown")
+	}
+
+	// User2 TIDAK kena cooldown sehingga tetap bisa memulai vote
+	if err := r.VoteTerminate("s2", true); err != nil {
+		t.Fatalf("expected VoteTerminate by user2 to succeed while user1 is on cooldown, got %v", err)
+	}
+	// Batalkan vote user2
+	if err := r.VoteTerminate("s1", false); err != nil {
+		t.Fatalf("reject by s1 failed: %v", err)
+	}
+
+	// Setelah cooldown user1 selesai, user1 bisa mulai vote lagi
+	r.TerminateVoteCooldowns["p1"] -= 61
+	if err := r.VoteTerminate("s1", true); err != nil {
+		t.Fatalf("expected VoteTerminate by user1 to succeed after cooldown, got %v", err)
 	}
 }
