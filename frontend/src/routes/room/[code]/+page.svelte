@@ -308,20 +308,6 @@
 				placeholder={$t.yourNamePlaceholder}
 				class="w-full rounded-lg bg-[#07120E] border border-white/15 px-3.5 py-2.5 text-sm text-[#F4F4F0] mb-3 focus:outline-none focus:border-amber-400"
 			/>
-			<input
-				type="password"
-				inputmode="numeric"
-				pattern="[0-9]*"
-				maxlength={6}
-				value={passwordPrompt}
-				oninput={(e) => {
-					const clean = e.currentTarget.value.replace(/\D/g, '').slice(0, 6);
-					e.currentTarget.value = clean;
-					passwordPrompt = clean;
-				}}
-				placeholder={$t.roomPasswordJoinPlaceholder}
-				class="w-full rounded-lg bg-[#07120E] border border-white/15 px-3.5 py-2.5 text-sm tracking-widest text-[#F4F4F0] placeholder:tracking-normal mb-3 focus:outline-none focus:border-amber-400"
-			/>
 			<button
 				type="submit"
 				class="w-full rounded-lg bg-gradient-to-b from-[#E5C158] to-[#B89027] hover:brightness-110 text-[#121814] font-bold text-sm py-2.5 transition cursor-pointer"
